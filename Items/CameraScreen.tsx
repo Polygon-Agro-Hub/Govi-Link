@@ -29,6 +29,7 @@ export function CameraScreen({
       <CameraAccess
         navigation={null as any}
         onPermissionGranted={requestPermission}
+        onClose={() => onClose(null)}
       />
     );
   }

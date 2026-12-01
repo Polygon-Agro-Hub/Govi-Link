@@ -700,8 +700,7 @@
   },
   "LocationAccess": {
     "Allow": "Allow",
-    "AgreeAndContinue": "Agree & Continue",
-    "NotNow": "Not Now",
+    "Continue": "Continue",
     "OpenSettings": "Open Settings",
     "Requesting...": "Requesting...",
     "LocationAccess": "Location Access",
@@ -720,8 +719,7 @@
   },
   "CameraAccess": {
     "Allow": "Allow",
-    "AgreeAndContinue": "Agree & Continue",
-    "NotNow": "Not Now",
+    "Continue": "Continue",
     "OpenSettings": "Open Settings",
     "Requesting...": "Requesting...",
     "CameraAccess": "Camera Access",

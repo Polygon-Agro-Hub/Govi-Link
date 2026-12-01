@@ -164,9 +164,8 @@ const Input = ({
     </Text>
 
     <View
-      className={`bg-[#F6F6F6] rounded-3xl flex-row items-center ${
-        error ? "border border-red-500" : ""
-      }`}
+      className={`bg-[#F6F6F6] rounded-3xl flex-row items-center ${error ? "border border-red-500" : ""
+        }`}
     >
       <TextInput
         placeholder={placeholder}
@@ -401,12 +400,12 @@ const CultivationInfo: React.FC<CultivationInfoProps> = ({ navigation }) => {
 
     setIsNextEnabled(
       allClimateSelected &&
-        isPHValid &&
-        isSoilTypeValid &&
-        isWaterSourceValid &&
-        isOverallSoilFertilityValid &&
-        allYesNoSelected &&
-        !!isImageValid,
+      isPHValid &&
+      isSoilTypeValid &&
+      isWaterSourceValid &&
+      isOverallSoilFertilityValid &&
+      allYesNoSelected &&
+      !!isImageValid,
     );
   }, [formData, selections]);
 
@@ -850,6 +849,7 @@ const CultivationInfo: React.FC<CultivationInfoProps> = ({ navigation }) => {
         navigation={navigation}
         onPermissionGranted={handleCameraPermissionGranted}
         returnScreen="CultivationInfo"
+        onBackPress={() => setShowCameraAccess(false)}
       />
     );
   }
