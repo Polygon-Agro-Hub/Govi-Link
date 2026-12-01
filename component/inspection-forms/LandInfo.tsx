@@ -36,7 +36,7 @@ import {
 } from "@/database/inspectionland";
 import { updateLastScreen } from "@/database/inspectionprogress";
 import * as Location from "expo-location";
-import * as ImagePicker from "expo-image-picker";
+import { Camera } from "expo-camera";
 import CameraAccess from "../permission/CameraAccess";
 import LocationAccess from "../permission/LocationAccess";
 
@@ -192,7 +192,7 @@ const LandInfo: React.FC<LandInfoProps> = ({ navigation }) => {
 
   const checkPermissions = async () => {
     const { status: cameraStatus } =
-      await ImagePicker.getCameraPermissionsAsync();
+      await Camera.getCameraPermissionsAsync();
     if (cameraStatus === "granted") {
       setHasCameraPermission(true);
     } else {
@@ -247,14 +247,13 @@ const LandInfo: React.FC<LandInfoProps> = ({ navigation }) => {
   };
 
   const handleOpenCamera = async () => {
-    if (hasCameraPermission === null) {
-      await checkPermissions();
-    }
-
-    if (hasCameraPermission === false) {
-      setShowCameraAccess(true);
-    } else {
+    const { status } = await Camera.getCameraPermissionsAsync();
+    if (status === "granted") {
+      setHasCameraPermission(true);
       setShowCamera(true);
+    } else {
+      setHasCameraPermission(false);
+      setShowCameraAccess(true);
     }
   };
 
@@ -611,6 +610,17 @@ const LandInfo: React.FC<LandInfoProps> = ({ navigation }) => {
       navigation.navigate(route, { requestId, requestNumber });
     }
   };
+
+  if (showCameraAccess) {
+    return (
+      <CameraAccess
+        navigation={navigation}
+        onPermissionGranted={handleCameraPermissionGranted}
+        returnScreen="LandInfo"
+        onBackPress={() => setShowCameraAccess(false)}
+      />
+    );
+  }
 
   if (showLocationAccess) {
     return (

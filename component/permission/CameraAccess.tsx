@@ -30,7 +30,6 @@ interface CameraAccessProps {
   navigation?: CameraAccessNavigationProp;
   onPermissionGranted?: () => void;
   onClose?: () => void;
-  onNotNow?: () => void;
   returnScreen?: keyof RootStackParamList;
   onBackPress?: () => void;
 }
@@ -41,7 +40,6 @@ const CameraAccess: React.FC<CameraAccessProps> = ({
   navigation,
   onPermissionGranted,
   onClose,
-  onNotNow,
   returnScreen = "Main",
   onBackPress,
 }) => {
@@ -71,14 +69,6 @@ const CameraAccess: React.FC<CameraAccessProps> = ({
       navigation.goBack();
     } else if (navigation) {
       navigation.navigate(returnScreen as any);
-    }
-  };
-
-  const handleNotNowPress = () => {
-    if (onNotNow) {
-      onNotNow();
-    } else {
-      handleDenyOrClose();
     }
   };
 
@@ -124,12 +114,9 @@ const CameraAccess: React.FC<CameraAccessProps> = ({
           "Camera access is required. Please enable it in settings.",
           [
             {
-              text:
-                t("CameraAccess.NotNow") ||
-                t("Main.Cancel") ||
-                "Not Now",
+              text: t("Main.Cancel") || "Cancel",
               style: "cancel",
-              onPress: handleNotNowPress,
+              onPress: handleDenyOrClose,
             },
             {
               text:
@@ -305,6 +292,7 @@ const CameraAccess: React.FC<CameraAccessProps> = ({
                   alignItems: "center",
                   justifyContent: "center",
                   width: "100%",
+                  paddingHorizontal: 16,
                 }}
               >
                 <View className="flex-row items-center justify-center">
@@ -314,26 +302,21 @@ const CameraAccess: React.FC<CameraAccessProps> = ({
                     color="#FFFFFF"
                     style={{ marginRight: 8 }}
                   />
-                  <Text className="text-white font-extrabold text-base tracking-wide">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    className="text-white font-extrabold text-base tracking-wide"
+                  >
                     {isLoading
                       ? t("CameraAccess.Requesting...") ||
-                      t("Permission.Requesting...") ||
-                      "Requesting..."
-                      : t("CameraAccess.AgreeAndContinue") ||
-                      "Agree & Continue"}
+                        t("Permission.Requesting...") ||
+                        "Requesting..."
+                      : t("CameraAccess.Continue") ||
+                        t("Main.Continue") ||
+                        "Continue"}
                   </Text>
                 </View>
               </LinearGradient>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleNotNowPress}
-              activeOpacity={0.7}
-              className="py-3 px-6 items-center justify-center"
-            >
-              <Text className="text-gray-400 font-semibold text-sm">
-                {t("CameraAccess.NotNow") || "Not Now"}
-              </Text>
             </TouchableOpacity>
           </View>
         </View>

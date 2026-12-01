@@ -505,6 +505,20 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
     }
   };
 
+  if (showCameraAccess) {
+    return (
+      <CameraAccess
+        navigation={navigation}
+        onPermissionGranted={handleCameraPermissionGranted}
+        returnScreen="IDProof"
+        onBackPress={() => {
+          setShowCameraAccess(false);
+          setPendingCameraSide(null);
+        }}
+      />
+    );
+  }
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
