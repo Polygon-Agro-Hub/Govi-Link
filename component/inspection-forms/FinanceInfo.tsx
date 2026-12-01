@@ -8,8 +8,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Modal,
-  FlatList,
   BackHandler,
 } from "react-native";
 import { FontAwesome, MaterialIcons } from "@expo/vector-icons";
@@ -21,14 +19,16 @@ import { RootStackParamList } from "../types/types";
 import banksData from "@/assets/json/bank-names.json";
 import branchesData from "@/assets/json/bank-branches.json";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import FormFooterButton from "./FormFooterButton";
+
 import {
   saveFinanceInfo,
   getFinanceInfo,
   FinanceInfo as FinanceInfoData,
 } from "@/database/inspectionfinance";
 import { updateLastScreen } from "@/database/inspectionprogress";
+import GlobalSearchModal from "../commons/GlobalSearchModal";
 
 type AssetCategory = {
   key: string;
@@ -58,16 +58,26 @@ const Input = ({
       {label} {required && <Text className="text-black">*</Text>}
     </Text>
     <View
-      className={`bg-[#F6F6F6] rounded-3xl flex-row items-center ${error ? "border border-red-500" : ""
-        }`}
+      className={`bg-[#F6F6F6] rounded-3xl flex-row items-center ${
+        error ? "border border-red-500" : ""
+      }`}
     >
       <TextInput
         placeholder={placeholder}
         placeholderTextColor="#838B8C"
-        className="px-5 h-[50px] text-base text-black flex-1"
+        className="px-5  text-sm text-black"
+         style={{
+          flex: 1,
+          minWidth: 0,
+          paddingVertical: 0,
+          fontSize: 12,
+          height: 50,
+          includeFontPadding: false,
+        }}
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}
+       
       />
     </View>
     {error && (
@@ -151,8 +161,6 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
   );
   const [showBankDropdown, setShowBankDropdown] = useState(false);
   const [showBranchDropdown, setShowBranchDropdown] = useState(false);
-  const [bankSearch, setBankSearch] = useState("");
-  const [branchSearch, setBranchSearch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
   const [selectedBank, setSelectedBank] = useState("");
   const [isNextEnabled, setIsNextEnabled] = useState(false);
@@ -217,10 +225,10 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
 
     setIsNextEnabled(
       allFilled &&
-      accountNumbersMatch &&
-      hasAssets &&
-      hasBankInfo &&
-      !hasErrors,
+        accountNumbersMatch &&
+        hasAssets &&
+        hasBankInfo &&
+        !hasErrors,
     );
   }, [formData, errors]);
 
@@ -246,9 +254,7 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
     if (!valid) {
       setErrors((prev) => ({
         ...prev,
-        assets: t(
-          "Error.AtLeastOneCategoryOptionMustBeSelected",
-        ),
+        assets: t("Error.AtLeastOneCategoryOptionMustBeSelected"),
       }));
     } else {
       setErrors((prev) => {
@@ -670,11 +676,9 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
 
   const handleModalClose = (modalType: string) => {
     if (modalType === "bank") {
-      setBankSearch("");
       setShowBankDropdown(false);
     }
     if (modalType === "branch") {
-      setBranchSearch("");
       setShowBranchDropdown(false);
     }
   };
@@ -712,33 +716,6 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
       a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
     );
 
-  const getFilteredBanks = () => {
-    if (!bankSearch) return sortBanksAlphabetically(banks);
-    return sortBanksAlphabetically(
-      banks.filter((bank) =>
-        bank.name.toLowerCase().includes(bankSearch.toLowerCase()),
-      ),
-    );
-  };
-
-  const getFilteredBranches = () => {
-    if (!branchSearch) return sortBranchesAlphabetically(availableBranches);
-    return sortBranchesAlphabetically(
-      availableBranches.filter((branch) =>
-        branch.name.toLowerCase().includes(branchSearch.toLowerCase()),
-      ),
-    );
-  };
-
-  const renderBankItem = ({ item }: { item: { id: number; name: string } }) => (
-    <TouchableOpacity
-      className="px-4 py-3 border-b border-gray-200 rounded-2xl"
-      onPress={() => handleBankSelect(item)}
-    >
-      <Text className="text-base text-gray-800">{item.name}</Text>
-    </TouchableOpacity>
-  );
-
   useEffect(() => {
     const handleBackPress = () => {
       navigation.navigate("Main", {
@@ -755,43 +732,6 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
 
     return () => subscription.remove();
   }, [navigation]);
-
-  const renderBranchItem = ({
-    item,
-  }: {
-    item: { ID: number; name: string };
-  }) => (
-    <TouchableOpacity
-      className="px-4 py-3 border-b border-gray-200 rounded-2xl"
-      onPress={() => handleBranchSelect(item)}
-    >
-      <Text className="text-base text-gray-800">{item.name}</Text>
-    </TouchableOpacity>
-  );
-
-  const renderSearchInput = (
-    value: string,
-    onChangeText: (text: string) => void,
-    placeholder: string,
-  ) => (
-    <View className="px-4 py-2 border-b border-gray-200">
-      <View className="bg-gray-100 rounded-3xl h-[50px] px-3 flex-row items-center">
-        <MaterialIcons name="search" size={20} color="#666" />
-        <TextInput
-          placeholder={placeholder}
-          value={value}
-          onChangeText={onChangeText}
-          className="flex-1 ml-2 text-base"
-          placeholderTextColor="#666"
-        />
-        {value ? (
-          <TouchableOpacity onPress={() => onChangeText("")}>
-            <MaterialIcons name="close" size={20} color="#666" />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-    </View>
-  );
 
   const assetCategories: AssetCategory[] = [
     {
@@ -888,9 +828,25 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
     if (route) navigation.navigate(route, { requestId, requestNumber });
   };
 
+  // Data fed into GlobalSearchModal for the Bank picker
+  const bankModalData = sortBanksAlphabetically(banks).map((b) => ({
+    label: b.name,
+    value: b.name,
+    id: b.id,
+  }));
+
+  // Data fed into GlobalSearchModal for the Branch picker
+  const branchModalData = sortBranchesAlphabetically(availableBranches).map(
+    (b) => ({
+      label: b.name,
+      value: b.name,
+      ID: b.ID,
+    }),
+  );
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: "white" }}
     >
       <View className="flex-1 bg-[#F3F3F3]">
@@ -899,6 +855,7 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
           navigation={navigation}
           requestId={requestId}
           onTabPress={handleTabPress}
+          isCurrentFormValid={isNextEnabled}
         />
 
         <ScrollView
@@ -968,12 +925,13 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
               {t("InspectionForm.BankName")} *
             </Text>
             <TouchableOpacity
-              className={`bg-[#F4F4F4] rounded-full px-4 h-[50px] flex-row justify-between items-center ${errors.bank ? "border border-red-500" : ""
-                }`}
+              className={`bg-[#F4F4F4] rounded-full px-4 h-[50px] flex-row justify-between items-center ${
+                errors.bank ? "border border-red-500" : ""
+              }`}
               onPress={() => setShowBankDropdown(true)}
             >
               <Text
-                className={`${selectedBank ? "text-black" : "text-[#7D7D7D]"}`}
+                className={`text-sm ${selectedBank ? "text-black" : "text-[#7D7D7D]"}`}
               >
                 {selectedBank || t("InspectionForm.SelectBank")}
               </Text>
@@ -998,13 +956,14 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
               {t("InspectionForm.BranchName")} *
             </Text>
             <TouchableOpacity
-              className={`bg-[#F4F4F4] rounded-full px-4 h-[50px] flex-row justify-between items-center ${errors.branch ? "border border-red-500" : ""
-                }`}
+              className={`bg-[#F4F4F4] rounded-full px-4 h-[50px] flex-row justify-between items-center ${
+                errors.branch ? "border border-red-500" : ""
+              }`}
               onPress={() => setShowBranchDropdown(true)}
               disabled={availableBranches.length === 0}
             >
               <Text
-                className={`${selectedBranch ? "text-black" : "text-[#7D7D7D]"}`}
+                className={`text-sm ${selectedBranch ? "text-black" : "text-[#7D7D7D]"}`}
               >
                 {selectedBranch || t("InspectionForm.SelectBranch")}
               </Text>
@@ -1031,8 +990,9 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
               {t("InspectionForm.ExistingDebtsOfTheFarmer")} *
             </Text>
             <View
-              className={`bg-[#F6F6F6] rounded-3xl h-40 px-4 py-2 ${errors.debtsOfFarmer ? "border border-red-500" : ""
-                }`}
+              className={`bg-[#F6F6F6] rounded-3xl h-40 px-4 py-2 ${
+                errors.debtsOfFarmer ? "border border-red-500" : ""
+              }`}
             >
               <TextInput
                 placeholder={t("InspectionForm.TypeHere...")}
@@ -1057,6 +1017,8 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
                 keyboardType="default"
                 multiline={true}
                 textAlignVertical="top"
+                className="text-black text-sm"
+                style={{ fontSize: 12, includeFontPadding: false }}
               />
             </View>
             {errors.debtsOfFarmer && (
@@ -1178,9 +1140,12 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
                           }}
                           multiline
                           textAlignVertical="top"
+                          className="text-black text-sm"
+                          style={{ fontSize: 12, includeFontPadding: false }}
                         />
                       </View>
-                      {(!formData.assetsFarmTool || formData.assetsFarmTool.trim() === "") && (
+                      {(!formData.assetsFarmTool ||
+                        formData.assetsFarmTool.trim() === "") && (
                         <View className="flex-row items-start mt-2">
                           <FontAwesome
                             name="exclamation-triangle"
@@ -1189,7 +1154,9 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
                             style={{ marginTop: 2 }}
                           />
                           <Text className="text-red-500 text-sm ml-2 flex-1">
-                            {t("InspectionForm.PleaseSpecifyAnySpecialFarmToolsUtilizedByTheFarmer")}
+                            {t(
+                              "InspectionForm.PleaseSpecifyAnySpecialFarmToolsUtilizedByTheFarmer",
+                            )}
                           </Text>
                         </View>
                       )}
@@ -1220,69 +1187,35 @@ const FinanceInfo: React.FC<FinanceInfoProps> = ({ navigation }) => {
           </View>
         </ScrollView>
 
-        <Modal
+        <GlobalSearchModal
           visible={showBankDropdown}
-          transparent={true}
-          animationType="slide"
-          onRequestClose={() => handleModalClose("bank")}
-        >
-          <View className="flex-1 bg-black/50 justify-center items-center">
-            <View className="bg-white rounded-2xl w-10/12 max-h-3/4">
-              <View className="flex-row justify-between items-center px-4 py-3 border-b border-gray-200">
-                <Text className="text-lg font-semibold">
-                  {t("AddOfficer.SelectBank")}
-                </Text>
-                <TouchableOpacity onPress={() => handleModalClose("bank")}>
-                  <MaterialIcons name="close" size={24} color="#666" />
-                </TouchableOpacity>
-              </View>
-              {renderSearchInput(
-                bankSearch,
-                setBankSearch,
-                t("AddOfficer.SearchBank..."),
-              )}
-              <FlatList
-                data={getFilteredBanks()}
-                renderItem={renderBankItem}
-                keyExtractor={(item) => item.id.toString()}
-                showsVerticalScrollIndicator={false}
-                className="max-h-96"
-              />
-            </View>
-          </View>
-        </Modal>
+          onClose={() => handleModalClose("bank")}
+          title={t("AddOfficer.SelectBank")}
+          data={bankModalData}
+          selectedItems={selectedBank ? [selectedBank] : []}
+          onSelect={(items) => {
+            const bankObj = banks.find((b) => b.name === items[0]);
+            if (bankObj) handleBankSelect(bankObj);
+          }}
+          searchPlaceholder={t("AddOfficer.SearchBank...")}
+          noResultsText={t("AddOfficer.NoBanksFound")}
+        />
 
-        <Modal
+        <GlobalSearchModal
           visible={showBranchDropdown}
-          transparent={true}
-          animationType="slide"
-          onRequestClose={() => handleModalClose("branch")}
-        >
-          <View className="flex-1 bg-black/50 justify-center items-center">
-            <View className="bg-white rounded-2xl w-10/12 max-h-3/4">
-              <View className="flex-row justify-between items-center px-4 py-3 border-b border-gray-200">
-                <Text className="text-lg font-semibold">
-                  {t("AddOfficer.SelectBranch")}
-                </Text>
-                <TouchableOpacity onPress={() => handleModalClose("branch")}>
-                  <MaterialIcons name="close" size={24} color="#666" />
-                </TouchableOpacity>
-              </View>
-              {renderSearchInput(
-                branchSearch,
-                setBranchSearch,
-                t("AddOfficer.SearchBranch..."),
-              )}
-              <FlatList
-                data={getFilteredBranches()}
-                renderItem={renderBranchItem}
-                keyExtractor={(item) => item.ID.toString()}
-                showsVerticalScrollIndicator={false}
-                className="max-h-96"
-              />
-            </View>
-          </View>
-        </Modal>
+          onClose={() => handleModalClose("branch")}
+          title={t("AddOfficer.SelectBranch")}
+          data={branchModalData}
+          selectedItems={selectedBranch ? [selectedBranch] : []}
+          onSelect={(items) => {
+            const branchObj = availableBranches.find(
+              (b) => b.name === items[0],
+            );
+            if (branchObj) handleBranchSelect(branchObj);
+          }}
+          searchPlaceholder={t("AddOfficer.SearchBranch...")}
+          noResultsText={t("AddOfficer.NoBranchesFound")}
+        />
 
         <FormFooterButton
           exitText={t("InspectionForm.Back")}

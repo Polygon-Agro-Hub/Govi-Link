@@ -19,7 +19,8 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
+import dayjs from "dayjs";
 import { useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import { useTranslation } from "react-i18next";
@@ -63,6 +64,24 @@ interface VisitsData {
   servicetamilName: string;
   clusterId: number;
   farmId: number;
+  id?: number;
+  tickCompleted?: number;
+  photoCompleted?: number;
+  totalCompleted?: number;
+  completionPercentage?: string;
+  status?: string;
+  completedClusterCount?: number;
+  totalClusterCount?: number;
+  latitude?: number | string;
+  longitude?: number | string;
+  district?: string;
+  city?: string;
+  plotNo?: string;
+  street?: string;
+  farmerId?: number;
+  certificationpaymentId?: number;
+  sheduleDate?: string;
+  date?: string;
 }
 
 interface DraftVisit {
@@ -98,29 +117,85 @@ const LoadingSkeleton = () => {
       >
         {/* Today Visits Header */}
         <Rect x={8} y={15} rx={4} ry={4} width={130} height={18} />
-        <Rect x={contentWidth - 8 - 65} y={15} rx={4} ry={4} width={65} height={18} />
-        
+        <Rect
+          x={contentWidth - 8 - 65}
+          y={15}
+          rx={4}
+          ry={4}
+          width={65}
+          height={18}
+        />
+
         {/* Today Visits Carousel */}
         <Rect x={8} y={85} rx={4} ry={4} width={18} height={24} />
-        <Rect x={wp("14%") - 12} y={45} rx={10} ry={10} width={wp("72%")} height={110} />
-        <Rect x={contentWidth - 8 - 18} y={85} rx={4} ry={4} width={18} height={24} />
+        <Rect
+          x={wp("14%") - 12}
+          y={45}
+          rx={10}
+          ry={10}
+          width={wp("72%")}
+          height={110}
+        />
+        <Rect
+          x={contentWidth - 8 - 18}
+          y={85}
+          rx={4}
+          ry={4}
+          width={18}
+          height={24}
+        />
 
         {/* Saved Draft Header */}
         <Rect x={8} y={185} rx={4} ry={4} width={100} height={18} />
-        
+
         {/* Saved Draft Carousel */}
         <Rect x={8} y={255} rx={4} ry={4} width={18} height={24} />
-        <Rect x={wp("14%") - 12} y={215} rx={10} ry={10} width={wp("72%")} height={110} />
-        <Rect x={contentWidth - 8 - 18} y={255} rx={4} ry={4} width={18} height={24} />
+        <Rect
+          x={wp("14%") - 12}
+          y={215}
+          rx={10}
+          ry={10}
+          width={wp("72%")}
+          height={110}
+        />
+        <Rect
+          x={contentWidth - 8 - 18}
+          y={255}
+          rx={4}
+          ry={4}
+          width={18}
+          height={24}
+        />
 
         {/* Assigned Target Button Skeleton */}
-        <Rect x={32} y={345} rx={10} ry={10} width={contentWidth - 64} height={80} />
+        <Rect
+          x={32}
+          y={345}
+          rx={10}
+          ry={10}
+          width={contentWidth - 64}
+          height={80}
+        />
 
         {/* Capital Requests Button Skeleton */}
-        <Rect x={32} y={441} rx={10} ry={10} width={contentWidth - 64} height={80} />
+        <Rect
+          x={32}
+          y={441}
+          rx={10}
+          ry={10}
+          width={contentWidth - 64}
+          height={80}
+        />
 
         {/* Onboard Suppliers Button Skeleton */}
-        <Rect x={32} y={537} rx={10} ry={10} width={contentWidth - 64} height={80} />
+        <Rect
+          x={32}
+          y={537}
+          rx={10}
+          ry={10}
+          width={contentWidth - 64}
+          height={80}
+        />
       </ContentLoader>
     </View>
   );
@@ -148,7 +223,7 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
   const { width, height } = Dimensions.get("window");
   const screenWidth = width;
   const dynamicStyles = {
-    cropcardPadding: screenWidth < width ? 0 : 25,
+    cropcardPadding: screenWidth < width ? 0 : 13,
     dynamicMarginLeft: screenWidth < 376 ? "-ml-5" : "",
   };
 
@@ -227,15 +302,14 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
   const fetchUserProfile = async () => {
     try {
       const token = await AsyncStorage.getItem("token");
-      const intentionalLogout = await AsyncStorage.getItem("intentional_logout");
+      const intentionalLogout =
+        await AsyncStorage.getItem("intentional_logout");
 
       if (!token) {
         if (intentionalLogout !== "true") {
           Alert.alert(
             t("Error.Sorry"),
-            t(
-              "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-            ),
+            t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
             [{ text: t("Main.OK") }],
           );
         }
@@ -256,9 +330,7 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
       if (error.response?.status === 401) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         navigation.navigate("Login");
@@ -347,20 +419,122 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
     );
   };
 
+  const handleLocationPress = async () => {
+    let lat = selectedItem?.latitude;
+    let lon = selectedItem?.longitude;
+
+    if (!lat || !lon) {
+      try {
+        const token = await AsyncStorage.getItem("token");
+        const dateStr =
+          selectedItem?.sheduleDate ||
+          selectedItem?.date ||
+          dayjs().format("YYYY-MM-DD");
+        const res = await axios.get(
+          `${environment.API_BASE_URL}api/officer/visits/${dayjs(dateStr).format("YYYY-MM-DD")}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (Array.isArray(res.data?.data)) {
+          const match = res.data.data.find(
+            (v: any) =>
+              (selectedItem?.jobId &&
+                String(v.jobId) === String(selectedItem.jobId)) ||
+              (selectedItem?.id && String(v.id) === String(selectedItem.id)),
+          );
+          if (match?.latitude && match?.longitude) {
+            lat = match.latitude;
+            lon = match.longitude;
+            setSelectedItem((prev: any) => ({
+              ...prev,
+              ...match,
+              latitude: match.latitude,
+              longitude: match.longitude,
+            }));
+          }
+        }
+      } catch (e) {
+        console.error("Error fetching location fallback:", e);
+      }
+    }
+
+    if (lat && lon) {
+      const url = `https://www.google.com/maps?q=${lat},${lon}`;
+      Linking.openURL(url);
+    } else {
+      setShowPopup(false);
+      setTimeout(() => {
+        Alert.alert(
+          t("VisitPopup.NoLocationTitle"),
+          t("VisitPopup.NoLocationMessage"),
+        );
+      }, 400);
+    }
+  };
+
   const fetchAllVisits = async () => {
     try {
       setLoadingVisitsdrafts(true);
       const token = await AsyncStorage.getItem("token");
       if (!token) return;
 
-      const response = await axios.get(
-        `${environment.API_BASE_URL}api/officer/visits`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+      const today = dayjs().format("YYYY-MM-DD");
 
-      const { visits, draftVisits } = response.data.data;
+      const [allVisitsRes, todayVisitsRes] = await Promise.allSettled([
+        axios.get(`${environment.API_BASE_URL}api/officer/visits`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        axios.get(`${environment.API_BASE_URL}api/officer/visits/${today}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      let visits: VisitsData[] = [];
+      let draftVisits: DraftVisit[] = [];
+
+      if (
+        allVisitsRes.status === "fulfilled" &&
+        allVisitsRes.value.data?.data
+      ) {
+        visits = allVisitsRes.value.data.data.visits || [];
+        draftVisits = allVisitsRes.value.data.data.draftVisits || [];
+      }
+
+      if (
+        todayVisitsRes.status === "fulfilled" &&
+        Array.isArray(todayVisitsRes.value.data?.data)
+      ) {
+        const todayDetailedVisits = todayVisitsRes.value.data.data;
+        const detailsMap = new Map<string, any>();
+        todayDetailedVisits.forEach((v: any) => {
+          if (v.jobId) detailsMap.set(String(v.jobId), v);
+          if (v.id) detailsMap.set(String(v.id), v);
+        });
+
+        if (visits.length === 0) {
+          visits = todayDetailedVisits;
+        } else {
+          visits = visits.map((v: any) => {
+            const match =
+              detailsMap.get(String(v.jobId)) || detailsMap.get(String(v.id));
+            if (match) {
+              return {
+                ...v,
+                latitude: match.latitude ?? v.latitude,
+                longitude: match.longitude ?? v.longitude,
+                district: match.district ?? v.district,
+                city: match.city ?? v.city,
+                plotNo: match.plotNo ?? v.plotNo,
+                street: match.street ?? v.street,
+                farmerName: match.farmerName ?? v.farmerName,
+                farmerMobile: match.farmerMobile ?? v.farmerMobile,
+                date: match.date ?? v.date,
+                sheduleDate: match.sheduleDate ?? v.sheduleDate,
+              };
+            }
+            return v;
+          });
+        }
+      }
 
       setVisitsData(visits || []);
       setDraftVisits(draftVisits || []);
@@ -476,7 +650,7 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
                       padding: dynamicStyles.cropcardPadding,
                       width: wp("72%"),
                     }}
-                    className="border border-[#FF1D85] rounded-lg p-3 mr-4"
+                    className="border border-[#FF1D85] rounded-lg  mr-4"
                     activeOpacity={0.8}
                     onPress={() => {
                       if (
@@ -737,102 +911,102 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
             )}
           </View>
           <View className="mt-8 mx-8">
-              <TouchableOpacity
-                onPress={() =>
-                  navigation.navigate("ViewAllVisits", {
-                    officerId: profile?.empId ?? "",
-                  })
-                }
-                className="bg-[#FFE5D6] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate("ViewAllVisits", {
+                  officerId: profile?.empId ?? "",
+                })
+              }
+              className="bg-[#FFE5D6] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 1, height: 1 },
+                shadowOpacity: 0.3,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+            >
+              <Text className="text-base font-bold text-[#434343]">
+                {t("Dashboard.AssignedTarget")}
+              </Text>
+              <Image
+                source={require("../../assets/images/dashboard/assigned-target.webp")}
                 style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 1, height: 1 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 6,
-                  elevation: 2,
+                  width: 80,
+                  height: 50,
+                  position: "absolute",
+                  bottom: 0,
+                  right: 10,
                 }}
-              >
-                <Text className="text-base font-bold text-[#434343]">
-                  {t("Dashboard.AssignedTarget")}
-                </Text>
-                <Image
-                  source={require("../../assets/images/dashboard/assigned-target.webp")}
-                  style={{
-                    width: 100,
-                    height: 70,
-                    position: "absolute",
-                    bottom: 0,
-                    right: 10,
-                  }}
-                  resizeMode="contain"
-                />
-              </TouchableOpacity>
-            </View>
-            <View className="p-8">
-              <TouchableOpacity
-                className="bg-[#FEE5E6] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
+                resizeMode="contain"
+              />
+            </TouchableOpacity>
+          </View>
+          <View className="p-8">
+            <TouchableOpacity
+              className="bg-[#FEE5E6] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 1, height: 1 },
+                shadowOpacity: 0.3,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+              onPress={() =>
+                navigation.navigate("Main", {
+                  screen: "MainTabs",
+                  params: {
+                    screen: "CapitalRequests",
+                  },
+                })
+              }
+            >
+              <Text className="text-base font-bold text-[#434343] ml-2">
+                {t("Dashboard.CapitalRequests")}
+              </Text>
+              <Image
+                source={require("../../assets/images/dashboard/request.webp")}
                 style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 1, height: 1 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 6,
-                  elevation: 2,
+                  width: 80,
+                  height: 50,
+                  position: "absolute",
+                  bottom: 0,
+                  right: 10,
                 }}
-                onPress={() =>
-                  navigation.navigate("Main", {
-                    screen: "MainTabs",
-                    params: {
-                      screen: "CapitalRequests",
-                    },
-                  })
-                }
-              >
-                <Text className="text-base font-bold text-[#434343] ml-2">
-                  {t("Dashboard.CapitalRequests")}
-                </Text>
-                <Image
-                  source={require("../../assets/images/dashboard/request.webp")}
-                  style={{
-                    width: 100,
-                    height: 70,
-                    position: "absolute",
-                    bottom: 0,
-                    right: 10,
-                  }}
-                  resizeMode="contain"
-                />
-              </TouchableOpacity>
-            </View>
-            <View className="px-8  mb-[15%]">
-              <TouchableOpacity
-                className="bg-[#FFF5BE] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
+                resizeMode="contain"
+              />
+            </TouchableOpacity>
+          </View>
+          <View className="px-8  mb-[15%]">
+            <TouchableOpacity
+              className="bg-[#FFF5BE] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 1, height: 1 },
+                shadowOpacity: 0.3,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+              onPress={() => navigation.navigate("AddOnboardSupplierOfficer")}
+            >
+              <Text className="text-base font-bold text-[#434343] ml-2">
+                {t("Dashboard.OnboardSuppliers")}
+              </Text>
+              <Image
+                source={require("../../assets/images/dashboard/onboard-suppliers.webp")}
                 style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 1, height: 1 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 6,
-                  elevation: 2,
+                  width: 80,
+                  height: 50,
+                  position: "absolute",
+                  bottom: 0,
+                  right: -5,
                 }}
-                onPress={() => navigation.navigate("AddOnboardSupplierOfficer")}
-              >
-                <Text className="text-base font-bold text-[#434343] ml-2">
-                  {t("Dashboard.OnboardSuppliers")}
-                </Text>
-                <Image
-                  source={require("../../assets/images/dashboard/onboard-suppliers.webp")}
-                  style={{
-                    width: 100,
-                    height: 70,
-                    position: "absolute",
-                    bottom: 0,
-                    right: -5,
-                  }}
-                  resizeMode="contain"
-                />
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
+                resizeMode="contain"
+              />
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
       <Modal transparent visible={showPopup} animationType="none">
         <View
           style={{
@@ -908,41 +1082,20 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
                   <View className="flex flex-row justify-center gap-x-2 mb-4 mt-6 px-4">
                     <TouchableOpacity
                       className="flex w-1/2"
-                      disabled={
-                        !selectedItem?.latitude || !selectedItem?.longitude
-                      }
-                      onPress={() => {
-                        if (selectedItem?.latitude && selectedItem?.longitude) {
-                          const lat = selectedItem.latitude;
-                          const lon = selectedItem.longitude;
-                          const url = `https://www.google.com/maps?q=${lat},${lon}`;
-                          Linking.openURL(url);
-                        }
-                      }}
+                      onPress={handleLocationPress}
                     >
                       <View
-                        className={`flex flex-row items-center justify-center rounded-full h-[50px] border ${
-                          selectedItem?.latitude && selectedItem?.longitude
-                            ? "border-[#F83B4F]"
-                            : "border-[#9DB2CE]"
-                        }`}
+                        className="flex flex-row items-center justify-center rounded-full border border-[#F83B4F]"
+                        style={{
+                          height: 50,
+                        }}
                       >
                         <FontAwesome6
                           name="location-dot"
                           size={20}
-                          color={
-                            selectedItem?.latitude && selectedItem?.longitude
-                              ? "#F83B4F"
-                              : "#9DB2CE"
-                          }
+                          color="#F83B4F"
                         />
-                        <Text
-                          className={`text-base font-semibold ml-2 ${
-                            selectedItem?.latitude && selectedItem?.longitude
-                              ? "text-[#000000]"
-                              : "text-[#9DB2CE]"
-                          }`}
-                        >
+                        <Text className="text-base font-semibold ml-2 text-[#000000]">
                           {t("VisitPopup.Location")}
                         </Text>
                       </View>
@@ -1014,15 +1167,19 @@ const FieldOfficerDashboard: React.FC<FieldOfficerDashboardProps> = ({
                   colors={["#F2561D", "#FF1D85"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  className={`h-[50px] items-center justify-center rounded-full mt-4 ${
-                    i18n.language === "si"
-                      ? "px-24"
-                      : i18n.language === "ta"
-                        ? "px-24"
-                        : "px-[40%]"
-                  }`}
                   style={{
+                    height: 50,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 9999,
+                    marginTop: 16,
                     marginBottom: 30,
+                    paddingHorizontal:
+                      i18n.language === "si"
+                        ? 96
+                        : i18n.language === "ta"
+                          ? 96
+                          : "40%",
                   }}
                 >
                   <Text

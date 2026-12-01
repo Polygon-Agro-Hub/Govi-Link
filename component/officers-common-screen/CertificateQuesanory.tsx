@@ -16,7 +16,7 @@ import { RootStackParamList } from "../types/types";
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { CameraScreen } from "@/Items/CameraScreen";
@@ -250,9 +250,7 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
       if (!token) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         return;
@@ -279,10 +277,10 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                     prev.map((item) =>
                       item.id === q.id
                         ? {
-                          ...item,
-                          officerTickResult: 0,
-                          officerUploadImage: null,
-                        }
+                            ...item,
+                            officerTickResult: 0,
+                            officerUploadImage: null,
+                          }
                         : item,
                     ),
                   );
@@ -303,9 +301,7 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
       if (newTickResult === 0) {
         Alert.alert(
           t("CertificateQuesanory.ConfirmUntick"),
-          t(
-            "CertificateQuesanory.AreYouSureYouWantToMarkThisTaskAsIncomplete",
-          ),
+          t("CertificateQuesanory.AreYouSureYouWantToMarkThisTaskAsIncomplete"),
           [
             { text: t("CertificateQuesanory.Cancel"), style: "cancel" },
             {
@@ -382,9 +378,7 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
       if (!token) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         return;
@@ -428,10 +422,10 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
           prev.map((item) =>
             item.id === selectedQuestion.id
               ? {
-                ...item,
-                officerTickResult: 1,
-                officerUploadImage: capturedImage,
-              }
+                  ...item,
+                  officerTickResult: 1,
+                  officerUploadImage: capturedImage,
+                }
               : item,
           ),
         );
@@ -459,9 +453,9 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
 
   const handleCameraClose = (imageUri: string | null) => {
     setShowCamera(false);
+    setShowCameraModal(true);
     if (imageUri) {
       setCapturedImage(imageUri);
-      setShowCameraModal(true);
     }
   };
 
@@ -548,12 +542,12 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                       {t("CertificateQuesanory.StartedOn")} :{" "}
                       {CertificateData?.createdAt
                         ? new Date(
-                          CertificateData.createdAt,
-                        ).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })
+                            CertificateData.createdAt,
+                          ).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })
                         : ""}
                     </Text>
                   </View>
@@ -564,19 +558,35 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                 <View
                   key={i}
                   style={{
+                    backgroundColor: "#FFFFFF",
+                    borderRadius: 12,
+                    padding: 24,
+                    marginBottom: 24,
+                    borderWidth: 1,
+                    borderColor: "#E5E7EB",
+                    position: "relative",
                     shadowColor: "#000",
-                    shadowOpacity: 0.5,
-                    shadowRadius: 5,
-                    shadowOffset: { width: 0, height: 2 },
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.15,
+                    shadowRadius: 4,
                     elevation: 4,
                   }}
-                  className="bg-white rounded-xl p-6 mb-6 border border-gray-200 relative"
                 >
                   <TouchableOpacity
-                    className={`absolute top-4 right-4 border border-black p-1 rounded-full ${q.officerTickResult === 1 || q.officerUploadImage != null
-                        ? "bg-black"
-                        : "bg-white"
-                      }`}
+                    style={{
+                      position: "absolute",
+                      top: 16,
+                      right: 16,
+                      borderWidth: 1,
+                      borderColor: "#000000",
+                      padding: 4,
+                      borderRadius: 9999,
+                      backgroundColor:
+                        q.officerTickResult === 1 ||
+                        q.officerUploadImage != null
+                          ? "#000000"
+                          : "#FFFFFF",
+                    }}
                     onPress={() => handleCheck(q)}
                     disabled={loadingQuestionId === q.id}
                   >
@@ -585,7 +595,7 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                         size="small"
                         color={
                           q.officerTickResult === 1 ||
-                            q.officerUploadImage != null
+                          q.officerUploadImage != null
                             ? "#fff"
                             : "#555"
                         }
@@ -596,7 +606,7 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                         size={16}
                         color={
                           q.officerTickResult === 1 ||
-                            q.officerUploadImage != null
+                          q.officerUploadImage != null
                             ? "#fff"
                             : "#555"
                         }
@@ -604,8 +614,15 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                     )}
                   </TouchableOpacity>
 
-                  <View className="flex-row justify-between items-center mr-5">
-                    <Text className="flex-1">{getLocalizedQuestion(q)}</Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginRight: 20,
+                    }}
+                  >
+                    <Text style={{ flex: 1 }}>{getLocalizedQuestion(q)}</Text>
                   </View>
                 </View>
               ))}
@@ -641,15 +658,24 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
             </Text>
 
             <Text className="text-md text-black text-center mb-6">
-              {t(
-                "CertificateQuesanory.YouHaventMarkedAnyTasksAsCompleted",
-              )}
+              {t("CertificateQuesanory.YouHaventMarkedAnyTasksAsCompleted")}
             </Text>
 
             <View className="flex-row justify-between w-full gap-4">
               <TouchableOpacity
                 onPress={() => setShowConfirmationModal(false)}
-                className="flex-row items-center px-8 py-3 rounded-full bg-[#444444]"
+                className=" bg-[#444444]"
+                 style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent:'center',
+                    paddingHorizontal: 28,
+                    paddingVertical: 12,
+                    borderRadius: 9999,
+                    marginLeft: 10,
+                    overflow: "hidden",
+                    width:120
+                  }}
               >
                 <Text className="text-white font-semibold text-base">
                   {t("CertificateQuesanory.Cancel")}
@@ -666,7 +692,17 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                   colors={["#F35125", "#FF1D85"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  className="flex-row items-center px-7 py-3 rounded-full mr-2"
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingHorizontal: 28,
+                    paddingVertical: 12,
+                    borderRadius: 9999,
+                    marginRight: 8,
+                    overflow: "hidden",
+                    width:120,
+                    justifyContent:'center'
+                  }}
                 >
                   <Text className="text-white font-semibold text-base">
                     {t("CertificateQuesanory.Continue")}
@@ -703,7 +739,10 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                   )}
                 </Text>
                 <TouchableOpacity
-                  onPress={() => setShowCamera(true)}
+                  onPress={() => {
+                    setShowCameraModal(false);
+                    setShowCamera(true);
+                  }}
                   className="bg-black rounded-3xl w-full py-3 items-center justify-center"
                 >
                   <Text className="text-white font-semibold text-base">
@@ -730,7 +769,10 @@ const CertificateQuesanory: React.FC<CertificateQuesanoryProps> = ({
                     </Text>
                   )}
                   <TouchableOpacity
-                    onPress={() => setShowCamera(true)}
+                    onPress={() => {
+                      setShowCameraModal(false);
+                      setShowCamera(true);
+                    }}
                     className="border border-black rounded-3xl py-3 items-center"
                   >
                     <Text className="text-black font-semibold text-base">

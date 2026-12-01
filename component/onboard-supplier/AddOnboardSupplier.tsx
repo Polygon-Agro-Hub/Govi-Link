@@ -16,7 +16,7 @@ import CustomHeader from "../commons/CustomHeader";
 import { t } from "i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 
 type AddOnboardSupplierNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -65,12 +65,27 @@ const AddOnboardSupplier: React.FC<AddOnboardSupplierProps> = ({
     return true;
   };
 
+  const validateDomainStructure = (domain: string): boolean => {
+    if (!domain) return false;
+    if (domain.startsWith(".") || domain.endsWith(".")) return false;
+    if (domain.includes("..")) return false;
+
+    const labels = domain.split(".");
+    if (labels.length < 2) return false;
+
+    const labelRegex = /^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
+    return labels.every((label) => labelRegex.test(label));
+  };
+
   const validateEmail = (value: string): boolean => {
     const generalRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!generalRegex.test(value)) return false;
 
     const emailLower = value.toLowerCase();
     const [localPart, domain] = emailLower.split("@");
+
+    if (!validateDomainStructure(domain)) return false;
+
     const allowedTLDs = [".com", ".gov", ".lk"];
 
     if (domain === "gmail.com" || domain === "googlemail.com")
@@ -280,7 +295,7 @@ const AddOnboardSupplier: React.FC<AddOnboardSupplierProps> = ({
         className="flex-1 px-5 pt-5"
         contentContainerStyle={{
           flexGrow: 1,
-          paddingBottom: 32,
+          paddingBottom: 70,
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -295,7 +310,10 @@ const AddOnboardSupplier: React.FC<AddOnboardSupplierProps> = ({
               onChangeText={(text) => {
                 if (text.length > 0 && text[0] === " ") return;
 
-                const filtered = text.replace(/[^a-zA-Z\s]/g, "");
+                 const filtered = text.replace(
+    /[^a-zA-Z\u0D80-\u0DFF\u0B80-\u0BFF\s]/g,
+    "",
+  );
 
                 setSupplierName(filtered);
                 markTouched("supplierName");
@@ -397,7 +415,6 @@ const AddOnboardSupplier: React.FC<AddOnboardSupplierProps> = ({
               colors={["#F35125", "#FF1D85"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
-              className="rounded-3xl"
               style={{
                 shadowColor: "#000000",
                 shadowOffset: { width: 0, height: 4 },
@@ -405,6 +422,8 @@ const AddOnboardSupplier: React.FC<AddOnboardSupplierProps> = ({
                 shadowRadius: 10,
                 elevation: 6,
                 overflow: "hidden",
+                borderRadius:999,
+                marginTop:5
               }}
             >
               <TouchableOpacity

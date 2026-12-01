@@ -21,13 +21,14 @@ import countryData from "@/assets/json/country-flag.json";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n/i18n";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, RouteProp, useRoute } from "@react-navigation/native";
 import CustomHeader from "../commons/CustomHeader";
 import GlobalSearchModal from "@/component/commons/GlobalSearchModal";
 import { useModal } from "@/hooks/useModal";
+import ImageCropModal from "../commons/Imagecropmodal";
 
 type AddOfficerStep1NavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -70,6 +71,9 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
   const [nic, setNic] = useState("");
   const [email, setEmail] = useState("");
   const [profileImage, setProfileImage] = useState<string | null>(null);
+
+  const [pendingImageUri, setPendingImageUri] = useState<string | null>(null);
+  const [cropModalVisible, setCropModalVisible] = useState(false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -141,9 +145,7 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
       if (!token) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         return;
@@ -155,11 +157,20 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             headers: { Authorization: `Bearer ${token}` },
           },
         );
-        const districts = response.data?.data;
-        if (Array.isArray(districts)) {
-          setCfoDistricts(districts);
-          if (districts.length === 1) {
-            setSelectedDistricts(districts);
+        const districtsData = response.data?.data;
+        if (Array.isArray(districtsData)) {
+          setCfoDistricts(districtsData);
+          if (districtsData.length === 1) {
+            const singleDistrict =
+              typeof districtsData[0] === "string"
+                ? districtsData[0]
+                : districtsData[0]?.name || districtsData[0]?.district;
+            if (singleDistrict) {
+              const matched = districts.find(
+                (d) => d.en.toLowerCase() === singleDistrict.toLowerCase(),
+              );
+              setSelectedDistricts([matched ? matched.en : singleDistrict]);
+            }
           }
         } else {
           console.warn("Unexpected districts format:", response.data);
@@ -171,8 +182,14 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
   };
 
   const getFilteredCFODistricts = () => {
-    if (!cfoDistricts || cfoDistricts.length === 0) return [];
-    return districts.filter((d) => cfoDistricts.includes(d.en));
+    if (!cfoDistricts || cfoDistricts.length === 0) return districts;
+    return districts.filter((d) =>
+      cfoDistricts.some((cfoD: any) => {
+        const val =
+          typeof cfoD === "string" ? cfoD : cfoD?.name || cfoD?.district || "";
+        return val.toLowerCase() === d.en.toLowerCase();
+      }),
+    );
   };
 
   const getDistrictsData = () => {
@@ -204,24 +221,65 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
     });
   };
 
+  const validateDomainFormat = (domain: string): boolean => {
+    if (!domain) return false;
+    if (domain.startsWith(".") || domain.endsWith(".")) return false;
+    if (domain.startsWith("-") || domain.endsWith("-")) return false;
+    if (domain.includes("..")) return false;
+
+    const labelRegex = /^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
+    const labels = domain.split(".");
+    return labels.every((label) => labelRegex.test(label));
+  };
+
   const validateGmailLocalPart = (localPart: string): boolean => {
     const validCharsRegex = /^[a-zA-Z0-9.+]+$/;
     if (!validCharsRegex.test(localPart)) {
       return false;
     }
-
     if (localPart.startsWith(".") || localPart.endsWith(".")) {
       return false;
     }
-
     if (localPart.includes("..")) {
       return false;
     }
-
-    if (localPart.length === 0) {
+    if (localPart.length === 0 || localPart.length > 30) {
       return false;
     }
+    return true;
+  };
 
+  const validateYahooLocalPart = (localPart: string): boolean => {
+    if (localPart.length < 4 || localPart.length > 32) {
+      return false;
+    }
+    const validCharsRegex = /^[a-zA-Z0-9._-]+$/;
+    if (!validCharsRegex.test(localPart)) {
+      return false;
+    }
+    if (/^[._-]|[._-]$/.test(localPart)) {
+      return false;
+    }
+    if (localPart.includes("..")) {
+      return false;
+    }
+    return true;
+  };
+
+  const validateGeneralLocalPart = (localPart: string): boolean => {
+    if (localPart.length < 1 || localPart.length > 64) {
+      return false;
+    }
+    const validCharsRegex = /^[a-zA-Z0-9._%+-]+$/;
+    if (!validCharsRegex.test(localPart)) {
+      return false;
+    }
+    if (localPart.startsWith(".") || localPart.endsWith(".")) {
+      return false;
+    }
+    if (localPart.includes("..")) {
+      return false;
+    }
     return true;
   };
 
@@ -235,6 +293,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
 
     const emailLower = email.toLowerCase();
     const [localPart, domain] = emailLower.split("@");
+
+    if (!validateDomainFormat(domain)) {
+      return false;
+    }
+
     const allowedTLDs = [".com", ".gov", ".lk"];
 
     if (domain === "gmail.com" || domain === "googlemail.com") {
@@ -242,12 +305,12 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
     }
 
     if (domain === "yahoo.com") {
-      return true;
+      return validateYahooLocalPart(localPart);
     }
 
     for (const tld of allowedTLDs) {
       if (domain.endsWith(tld)) {
-        return true;
+        return validateGeneralLocalPart(localPart);
       }
     }
 
@@ -260,57 +323,47 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
 
   // Properly handle name field changes with correct validation
   const handleNameENChange = (text: string, fieldName: string) => {
-    const filteredText = text.replace(/[^a-zA-Z\s]/g, "");
+    const noLeadingSpace = text.replace(/^\s+/, "");
+    const filteredText = noLeadingSpace.replace(/[^a-zA-Z\s]/g, "");
     const capitalizedText =
       filteredText.charAt(0).toUpperCase() + filteredText.slice(1);
-
-    let errorname = "";
-    let setterFunction: (value: string) => void;
 
     switch (fieldName) {
       case "firstNameEN":
         setFirstNameEN(capitalizedText);
-        errorname = "First name";
         break;
       case "lastNameEN":
         setLastNameEN(capitalizedText);
-        errorname = "Last name";
         break;
       default:
         return;
     }
 
-    // Clear error immediately when field is empty
-    if (capitalizedText.length === 0) {
-      clearFieldError(fieldName);
-    } else {
-      clearFieldError(fieldName);
-    }
+    clearFieldError(fieldName);
   };
 
-  // Properly handle Unicode name changes (Sinhala/Tamil)
   const handleUnicodeNameChange = (text: string, fieldName: string) => {
+    const noLeadingSpace = text.replace(/^\s+/, "");
+
+    // \p{L} = base letters, \p{M} = combining marks (vowel signs, virama, etc.)
+    const filteredText = noLeadingSpace.replace(/[^\p{L}\p{M}\s]/gu, "");
+
     switch (fieldName) {
       case "firstNameSI":
-        setFirstNameSI(text);
+        setFirstNameSI(filteredText);
         break;
       case "lastNameSI":
-        setLastNameSI(text);
+        setLastNameSI(filteredText);
         break;
       case "firstNameTA":
-        setFirstNameTA(text);
+        setFirstNameTA(filteredText);
         break;
       case "lastNameTA":
-        setLastNameTA(text);
+        setLastNameTA(filteredText);
         break;
     }
 
-    // Clear error immediately when user types or clears
-    if (!text.trim()) {
-      clearFieldError(fieldName);
-    } else {
-      clearFieldError(fieldName);
-    }
+    clearFieldError(fieldName);
   };
 
   // Validate on blur, not on every change
@@ -517,9 +570,7 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
     } else if (!validateNicNumber(normalizedInput)) {
       setErrors((prev) => ({
         ...prev,
-        nic: t(
-          "Error.NicNumberMustBe9DigitsFollowedByVOr12Digits",
-        ),
+        nic: t("Error.NicNumberMustBe9DigitsFollowedByVOr12Digits"),
       }));
     } else {
       setErrors((prev) => ({
@@ -541,23 +592,58 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
       return;
     }
 
-    if (!validateEmail(trimmedInput)) {
-      const emailLower = trimmedInput.toLowerCase();
-      const domain = emailLower.split("@")[1];
+    const generalEmailRegex =
+      /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
+    if (!generalEmailRegex.test(trimmedInput)) {
+      setErrors((prev) => ({
+        ...prev,
+        email: t("Error.InvalidEmailAddress"),
+      }));
+      return;
+    }
+
+    const emailLower = trimmedInput.toLowerCase();
+    const [localPart, domain] = emailLower.split("@");
+
+    if (!validateDomainFormat(domain)) {
+      setErrors((prev) => ({
+        ...prev,
+        email: t(
+          "Error.EmailDomainIsInvalidCheckForLeadingTrailingDotsOrHyphens",
+        ),
+      }));
+      return;
+    }
+
+    if (!validateEmail(trimmedInput)) {
       if (domain === "gmail.com" || domain === "googlemail.com") {
         setErrors((prev) => ({
           ...prev,
-          email: t("Error.InvalidGmailAddressGmailAddressesCannotHaveConsecutiveDotsLeadingTrailingDotsOrSpecialCharacters"),
+          email: t(
+            "Error.InvalidGmailAddressGmailAddressesCannotHaveConsecutiveDotsLeadingTrailingDotsOrSpecialCharacters",
+          ),
         }));
-      } else {
+      } else if (domain === "yahoo.com") {
         setErrors((prev) => ({
           ...prev,
-          email: t("Error.InvalidEmailAddress"),
+          email: t("Error.InvalidYahooAddress"),
+        }));
+      } else {
+        const allowedTLDs = [".com", ".gov", ".lk"];
+        const isDomainSupported = allowedTLDs.some((tld) =>
+          domain?.endsWith(tld),
+        );
+        setErrors((prev) => ({
+          ...prev,
+          email: isDomainSupported
+            ? t("Error.InvalidEmailAddress")
+            : t("Error.UnsupportedEmailDomain"),
         }));
       }
       return;
     }
+
     checkEmailExists(trimmedInput);
   };
 
@@ -568,7 +654,7 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
       if (status !== "granted") {
         Alert.alert(
           t("Error.PermissionDenied"),
-          t("Error.Gallery permission is required"),
+          t("Error.GalleryPermissionIsRequired"),
           [{ text: t("Main.OK") }],
         );
         return;
@@ -577,12 +663,12 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: false,
-        aspect: [1, 1],
         quality: 0.8,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        setProfileImage(result.assets[0].uri);
+        setPendingImageUri(result.assets[0].uri);
+        setCropModalVisible(true);
       }
     } catch (error) {
       console.error("Error picking image:", error);
@@ -590,6 +676,18 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
         { text: t("Main.OK") },
       ]);
     }
+  };
+
+  // Called once the user rotates/flips/crops and taps Crop.
+  const handleCropConfirm = (croppedUri: string) => {
+    setProfileImage(croppedUri);
+    setCropModalVisible(false);
+    setPendingImageUri(null);
+  };
+
+  const handleCropCancel = () => {
+    setCropModalVisible(false);
+    setPendingImageUri(null);
   };
 
   const checkNICExists = async (nicNumber: string): Promise<boolean> => {
@@ -781,27 +879,19 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
     }
   };
 
-  const renderDistrictItem = (item: any, isSelected: boolean) => (
+  const renderDistrictItem = (
+    item: any,
+    isSelected: boolean,
+    onToggle?: () => void,
+  ) => (
     <TouchableOpacity
       className="px-4 py-3 border-b border-gray-200 flex-row justify-between items-center"
-      onPress={() => {
-        if (selectedDistricts.includes(item.value)) {
-          handleDistrictSelect(selectedDistricts.filter((d) => d !== item.value));
-        } else {
-          handleDistrictSelect([...selectedDistricts, item.value]);
-        }
-      }}
+      onPress={onToggle}
     >
       <Text className="text-base text-gray-800">{item.label}</Text>
       <Checkbox
         value={isSelected}
-        onValueChange={() => {
-          if (selectedDistricts.includes(item.value)) {
-            handleDistrictSelect(selectedDistricts.filter((d) => d !== item.value));
-          } else {
-            handleDistrictSelect([...selectedDistricts, item.value]);
-          }
-        }}
+        onValueChange={onToggle}
         color={isSelected ? "#21202B" : undefined}
       />
     </TouchableOpacity>
@@ -812,17 +902,13 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
       className="px-4 py-3 border-b border-gray-200 flex-row items-center"
       onPress={() => handleCountryCodeSelect([item.value])}
     >
-      <Text className="text-2xl mr-3">{item.emoji}</Text>
-      <View className="flex-1 flex-row items-center justify-between">
-        <Text className="text-sm text-gray-600">{item.value}</Text>
-        <Text className="text-base text-gray-800 font-medium">
-          {item.label}
-        </Text>
-      </View>
+      <Text className="text-2xl w-10">{item.emoji} { }</Text>
+      <Text className="text-base text-gray-800 font-medium flex-1">
+        {item.label}
+      </Text>
       {isSelected && <MaterialIcons name="check" size={20} color="#21202B" />}
     </TouchableOpacity>
   );
-
   const validateStep1 = () => {
     const newErrors: Record<string, string> = {};
 
@@ -852,8 +938,25 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
       newErrors.phone2 = t("Error.InvalidMobileNumber");
     if (nic && !validateNicNumber(nic))
       newErrors.nic = t("Error.InvalidNicFormat");
-    if (email && !validateEmail(email))
-      newErrors.email = t("Error.InvalidEmailAddress");
+
+    if (email) {
+      const generalEmailRegex =
+        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!generalEmailRegex.test(email)) {
+        newErrors.email = t("Error.InvalidEmailAddress");
+      } else {
+        const emailLower = email.toLowerCase();
+        const [, domain] = emailLower.split("@");
+        if (!validateDomainFormat(domain)) {
+          newErrors.email = t(
+            "Error.EmailDomainIsInvalidCheckForLeadingTrailingDotsOrHyphens",
+          );
+        } else if (!validateEmail(email)) {
+          newErrors.email = t("Error.InvalidEmailAddress");
+        }
+      }
+    }
+
     if (phone1 && phone2 && phone1 === phone2)
       newErrors.phone2 = t("Error.LandNumbersCannotBeTheSame");
 
@@ -1030,7 +1133,7 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
                 className="flex-row items-center"
                 onPress={() => setType("Permanent")}
               >
-                <RadioButton
+                <RadioButton.Android
                   value="Permanent"
                   status={type === "Permanent" ? "checked" : "unchecked"}
                   onPress={() => setType("Permanent")}
@@ -1045,7 +1148,7 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
                 className="flex-row items-center"
                 onPress={() => setType("Temporary")}
               >
-                <RadioButton
+                <RadioButton.Android
                   value="Temporary"
                   status={type === "Temporary" ? "checked" : "unchecked"}
                   onPress={() => setType("Temporary")}
@@ -1094,17 +1197,19 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* District */}
             <View>
               <TouchableOpacity
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.districts && touched.districts
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.districts && touched.districts
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
                 onPress={districtModal.show}
               >
                 <Text
-                  className={`flex-1 text-base ${selectedDistricts.length > 0
-                    ? "text-black"
-                    : "text-[#7D7D7D]"
-                    }`}
+                  className={`flex-1 text-base ${
+                    selectedDistricts.length > 0
+                      ? "text-black"
+                      : "text-[#7D7D7D]"
+                  }`}
                 >
                   {getDistrictDisplayText()}
                 </Text>
@@ -1120,10 +1225,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* First Name English */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.firstNameEN && touched.firstNameEN
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.firstNameEN && touched.firstNameEN
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.FirstNameEnglish")}
@@ -1147,10 +1253,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* Last Name English */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.lastNameEN && touched.lastNameEN
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.lastNameEN && touched.lastNameEN
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.LastNameEnglish")}
@@ -1174,10 +1281,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* First Name Sinhala */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.firstNameSI && touched.firstNameSI
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.firstNameSI && touched.firstNameSI
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.FirstNameSinhala")}
@@ -1201,10 +1309,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* Last Name Sinhala */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.lastNameSI && touched.lastNameSI
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.lastNameSI && touched.lastNameSI
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.LastNameSinhala")}
@@ -1228,10 +1337,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* First Name Tamil */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.firstNameTA && touched.firstNameTA
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.firstNameTA && touched.firstNameTA
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.FirstNameTamil")}
@@ -1255,10 +1365,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* Last Name Tamil */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.lastNameTA && touched.lastNameTA
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.lastNameTA && touched.lastNameTA
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.LastNameTamil")}
@@ -1299,10 +1410,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
                 </TouchableOpacity>
 
                 <View
-                  className={`flex-1 flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.phone1 && touched.phone1
-                    ? "border-red-500"
-                    : "border-[#F4F4F4]"
-                    }`}
+                  className={`flex-1 flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                    errors.phone1 && touched.phone1
+                      ? "border-red-500"
+                      : "border-[#F4F4F4]"
+                  }`}
                 >
                   <TextInput
                     placeholder="7XXXXXXXX"
@@ -1339,10 +1451,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
                 </TouchableOpacity>
 
                 <View
-                  className={`flex-1 flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.phone2 && touched.phone2
-                    ? "border-red-500"
-                    : "border-[#F4F4F4]"
-                    }`}
+                  className={`flex-1 flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                    errors.phone2 && touched.phone2
+                      ? "border-red-500"
+                      : "border-[#F4F4F4]"
+                  }`}
                 >
                   <TextInput
                     placeholder="7XXXXXXXX"
@@ -1366,10 +1479,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* NIC */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.nic && touched.nic
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.nic && touched.nic
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.NICNumber")}
@@ -1392,10 +1506,11 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
             {/* Email */}
             <View>
               <View
-                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${errors.email && touched.email
-                  ? "border-red-500"
-                  : "border-[#F4F4F4]"
-                  }`}
+                className={`flex-row items-center bg-[#F4F4F4] border rounded-3xl h-[50px] px-3 ${
+                  errors.email && touched.email
+                    ? "border-red-500"
+                    : "border-[#F4F4F4]"
+                }`}
               >
                 <TextInput
                   placeholder={t("AddOfficer.EmailAddress")}
@@ -1487,6 +1602,15 @@ const AddOfficerStep1: React.FC<AddOfficerStep1ScreenProps> = ({
         multiSelect={false}
         renderItem={renderCountryCodeItem}
         searchKeys={["label", "value", "name.en", "name.si", "name.ta"]}
+      />
+
+      {/* Rotate / Flip / Crop screen shown right after the photo is picked */}
+      <ImageCropModal
+        visible={cropModalVisible}
+        imageUri={pendingImageUri}
+        onCancel={handleCropCancel}
+        onConfirm={handleCropConfirm}
+        aspect={1}
       />
     </KeyboardAvoidingView>
   );

@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { RouteProp, useFocusEffect, useRoute } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import ConfirmationModal from "@/Items/ConfirmationModal";
 import FormFooterButton from "./FormFooterButton";
 import {
@@ -93,10 +93,10 @@ const YesNoSelect = ({
           activeOpacity={0.7}
         >
           {value ? (
-            <Text className="text-black">{t(`InspectionForm.${value}`)}</Text>
+            <Text className="text-black text-sm">{t(`InspectionForm.${value}`)}</Text>
           ) : (
-            <Text className="text-[#838B8C]">
-              {t("InspectionForm.--Select From Here--")}
+            <Text className="text-[#838B8C] text-sm">
+              {t("InspectionForm.SelectFromHere")}
             </Text>
           )}
           <MaterialIcons name="arrow-drop-down" size={24} color="#666" />
@@ -457,7 +457,7 @@ const HarvestStorage: React.FC<HarvestStorageProps> = ({ navigation }) => {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: "white" }}
     >
       <View className="flex-1 bg-[#F3F3F3]">
@@ -466,6 +466,7 @@ const HarvestStorage: React.FC<HarvestStorageProps> = ({ navigation }) => {
           navigation={navigation}
           requestId={requestId}
           onTabPress={handleTabPress}
+          isCurrentFormValid={isNextEnabled}
         />
 
         <ScrollView

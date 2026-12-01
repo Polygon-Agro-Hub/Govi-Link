@@ -19,7 +19,8 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
+import dayjs from "dayjs";
 import { useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import { useTranslation } from "react-i18next";
@@ -72,6 +73,16 @@ interface VisitsData {
   status?: string;
   completedClusterCount: number;
   totalClusterCount: number;
+  latitude?: number | string;
+  longitude?: number | string;
+  district?: string;
+  city?: string;
+  plotNo?: string;
+  street?: string;
+  farmerId?: number;
+  certificationpaymentId?: number;
+  sheduleDate?: string;
+  date?: string;
 }
 interface DraftVisit {
   certificationpaymentId: number;
@@ -93,7 +104,6 @@ interface DraftVisit {
 const LoadingSkeleton = () => {
   const rectWidth = wp("38%");
   const gapBetweenRects = wp("8%");
-  const totalWidth = 2 * rectWidth + gapBetweenRects;
 
   return (
     <View
@@ -152,7 +162,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
   const { width, height } = Dimensions.get("window");
   const screenWidth = width;
   const dynamicStyles = {
-    cropcardPadding: screenWidth < width ? 0 : 25,
+    cropcardPadding: screenWidth < width ? 0 : 13,
     dynamicMarginLeft: screenWidth < 376 ? "-ml-5" : "",
   };
   const translateY = useRef(new Animated.Value(0)).current;
@@ -229,15 +239,14 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
   const fetchUserProfile = async () => {
     try {
       const token = await AsyncStorage.getItem("token");
-      const intentionalLogout = await AsyncStorage.getItem("intentional_logout");
+      const intentionalLogout =
+        await AsyncStorage.getItem("intentional_logout");
 
       if (!token) {
         if (intentionalLogout !== "true") {
           Alert.alert(
             t("Error.Sorry"),
-            t(
-              "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-            ),
+            t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
             [{ text: t("Main.OK") }],
           );
         }
@@ -258,9 +267,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
       if (error.response?.status === 401) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         navigation.navigate("Login");
@@ -288,7 +295,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
   }, []);
 
   const getName = () => {
-    if (!profile) return "Loading...";
+    if (!profile) return t("Main.Loading");
     switch (i18n.language) {
       case "si":
         return `${profile.firstNameSinhala}`;
@@ -350,20 +357,122 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
     );
   };
 
+  const handleLocationPress = async () => {
+    let lat = selectedItem?.latitude;
+    let lon = selectedItem?.longitude;
+
+    if (!lat || !lon) {
+      try {
+        const token = await AsyncStorage.getItem("token");
+        const dateStr =
+          selectedItem?.sheduleDate ||
+          selectedItem?.date ||
+          dayjs().format("YYYY-MM-DD");
+        const res = await axios.get(
+          `${environment.API_BASE_URL}api/officer/visits/${dayjs(dateStr).format("YYYY-MM-DD")}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (Array.isArray(res.data?.data)) {
+          const match = res.data.data.find(
+            (v: any) =>
+              (selectedItem?.jobId &&
+                String(v.jobId) === String(selectedItem.jobId)) ||
+              (selectedItem?.id && String(v.id) === String(selectedItem.id)),
+          );
+          if (match?.latitude && match?.longitude) {
+            lat = match.latitude;
+            lon = match.longitude;
+            setSelectedItem((prev: any) => ({
+              ...prev,
+              ...match,
+              latitude: match.latitude,
+              longitude: match.longitude,
+            }));
+          }
+        }
+      } catch (e) {
+        console.error("Error fetching location fallback:", e);
+      }
+    }
+
+    if (lat && lon) {
+      const url = `https://www.google.com/maps?q=${lat},${lon}`;
+      Linking.openURL(url);
+    } else {
+      setShowPopup(false);
+      setTimeout(() => {
+        Alert.alert(
+          t("VisitPopup.NoLocationTitle"),
+          t("VisitPopup.NoLocationMessage"),
+        );
+      }, 400);
+    }
+  };
+
   const fetchAllVisits = async () => {
     try {
       setLoadingVisitsdrafts(true);
       const token = await AsyncStorage.getItem("token");
       if (!token) return;
 
-      const response = await axios.get(
-        `${environment.API_BASE_URL}api/officer/visits`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+      const today = dayjs().format("YYYY-MM-DD");
 
-      const { visits, draftVisits } = response.data.data;
+      const [allVisitsRes, todayVisitsRes] = await Promise.allSettled([
+        axios.get(`${environment.API_BASE_URL}api/officer/visits`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        axios.get(`${environment.API_BASE_URL}api/officer/visits/${today}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      let visits: VisitsData[] = [];
+      let draftVisits: DraftVisit[] = [];
+
+      if (
+        allVisitsRes.status === "fulfilled" &&
+        allVisitsRes.value.data?.data
+      ) {
+        visits = allVisitsRes.value.data.data.visits || [];
+        draftVisits = allVisitsRes.value.data.data.draftVisits || [];
+      }
+
+      if (
+        todayVisitsRes.status === "fulfilled" &&
+        Array.isArray(todayVisitsRes.value.data?.data)
+      ) {
+        const todayDetailedVisits = todayVisitsRes.value.data.data;
+        const detailsMap = new Map<string, any>();
+        todayDetailedVisits.forEach((v: any) => {
+          if (v.jobId) detailsMap.set(String(v.jobId), v);
+          if (v.id) detailsMap.set(String(v.id), v);
+        });
+
+        if (visits.length === 0) {
+          visits = todayDetailedVisits;
+        } else {
+          visits = visits.map((v: any) => {
+            const match =
+              detailsMap.get(String(v.jobId)) || detailsMap.get(String(v.id));
+            if (match) {
+              return {
+                ...v,
+                latitude: match.latitude ?? v.latitude,
+                longitude: match.longitude ?? v.longitude,
+                district: match.district ?? v.district,
+                city: match.city ?? v.city,
+                plotNo: match.plotNo ?? v.plotNo,
+                street: match.street ?? v.street,
+                farmerName: match.farmerName ?? v.farmerName,
+                farmerMobile: match.farmerMobile ?? v.farmerMobile,
+                date: match.date ?? v.date,
+                sheduleDate: match.sheduleDate ?? v.sheduleDate,
+              };
+            }
+            return v;
+          });
+        }
+      }
 
       const filteredVisits = visits.filter((visit: VisitsData) => {
         if (visit.propose === "Cluster") {
@@ -422,7 +531,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
       : text;
   };
   return (
-    <View className="flex bg-white">
+    <View className="flex-1 bg-white">
       <ScrollView
         className="bg-white p-3"
         refreshControl={
@@ -546,8 +655,8 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                         completionPercentage =
                           totalTasks > 0
                             ? Math.round(
-                              ((item.totalCompleted || 0) / totalTasks) * 100,
-                            )
+                                ((item.totalCompleted || 0) / totalTasks) * 100,
+                              )
                             : 0;
                       }
 
@@ -563,8 +672,9 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                           width: wp("72%"),
                           opacity: isDisabled ? 0.6 : 1,
                         }}
-                        className={`border ${isDisabled ? "border-[#9DB2CE]" : "border-[#FF1D85]"
-                          } rounded-lg p-3 mr-4`}
+                        className={`border ${
+                          isDisabled ? "border-[#9DB2CE]" : "border-[#FF1D85]"
+                        } rounded-lg p-3 mr-4`}
                         activeOpacity={0.8}
                         disabled={isDisabled}
                         onPress={() => {
@@ -635,8 +745,9 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
 
                           {displayStatus ? (
                             <Text
-                              className={`text-xs mt-1 font-medium ${isDisabled ? "text-[#9DB2CE]" : "text-[#FF1D85]"
-                                }`}
+                              className={`text-xs mt-1 font-medium ${
+                                isDisabled ? "text-[#9DB2CE]" : "text-[#FF1D85]"
+                              }`}
                             >
                               {displayStatus}
                             </Text>
@@ -660,7 +771,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                     size={24}
                     color={
                       !filteredVisitsData ||
-                        currentIndex >= filteredVisitsData.length - 1
+                      currentIndex >= filteredVisitsData.length - 1
                         ? "#ccc"
                         : "#00000"
                     }
@@ -678,7 +789,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                   resizeMode="contain"
                 />
                 <Text className="italic text-[#787878] mt-2 text-center">
-                  {t("Dashboard.NoJobsForToday")}
+                  {t("Dashboard.NoJobsForToday")} {""}
                 </Text>
               </View>
             )}
@@ -752,7 +863,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                             padding: dynamicStyles.cropcardPadding,
                             width: wp("72%"),
                           }}
-                          className="border border-[#FF1D85] rounded-lg p-3 mr-4 flex-row justify-between"
+                          className="border border-[#FF1D85] rounded-lg  mr-4 flex-row justify-between"
                         >
                           <View>
                             <Text className="text-black text-sm font-medium">
@@ -798,14 +909,14 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                           </View>
 
                           <AnimatedCircularProgress
-                            size={70}
+                            size={60}
                             width={6}
                             fill={item.completionPercentage || 0}
                             tintColor="#FF6B6B"
                             backgroundColor="#E8DEF8"
                           >
                             {(fill: number) => (
-                              <Text className="text-black text-base font-semibold">
+                              <Text className="text-black text-sm font-semibold">
                                 {Math.round(fill)}%
                               </Text>
                             )}
@@ -839,7 +950,7 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                     resizeMode="contain"
                   />
                   <Text className="italic text-[#787878] mt-4 text-center">
-                    {t("Dashboard.NoSavedDraftsForToday")}
+                    {t("Dashboard.NoSavedDraftsForToday")}{" "}
                   </Text>
                 </View>
               )}
@@ -848,13 +959,13 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
         )}
         <View className="px-8 mt-8">
           <TouchableOpacity
-            className="bg-[#FEE5E6] rounded-lg p-3 h-28 mr-4 w-full flex-row justify-between items-center"
+            className="bg-[#FEE5E6] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
             style={{
               shadowColor: "#000",
-              shadowOffset: { width: 1, height: 1 },
-              shadowOpacity: 0.3,
-              shadowRadius: 6,
-              elevation: 2,
+              shadowOffset: { width: 2, height: 4 },
+              shadowOpacity: 0.25,
+              shadowRadius: 2,
+              elevation: 4,
             }}
             onPress={() => navigation.navigate("CapitalRequests")}
           >
@@ -864,8 +975,8 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
             <Image
               source={require("../../assets/images/dashboard/request.webp")}
               style={{
-                width: 100,
-                height: 70,
+                width: 80,
+                height: 50,
                 position: "absolute",
                 bottom: 0,
                 right: 10,
@@ -874,15 +985,20 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
             />
           </TouchableOpacity>
         </View>
-        <View className="px-8 mt-4 mb-80">
+        <View
+          className="px-8 mt-4"
+          style={{
+            marginBottom: 120,
+          }}
+        >
           <TouchableOpacity
-            className="bg-[#FFF5BE] rounded-lg p-3 h-28 mr-4 w-full flex-row justify-between items-center"
+            className="bg-[#FFF5BE] rounded-lg p-3 h-20 mr-4 w-full flex-row justify-between items-center"
             style={{
               shadowColor: "#000",
-              shadowOffset: { width: 1, height: 1 },
-              shadowOpacity: 0.3,
-              shadowRadius: 6,
-              elevation: 2,
+              shadowOffset: { width: 2, height: 4 },
+              shadowOpacity: 0.25,
+              shadowRadius: 2,
+              elevation: 4,
             }}
             onPress={() => navigation.navigate("AddOnboardSupplier")}
           >
@@ -892,8 +1008,8 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
             <Image
               source={require("../../assets/images/dashboard/onboard-suppliers.webp")}
               style={{
-                width: 100,
-                height: 70,
+                width: 80,
+                height: 50,
                 position: "absolute",
                 bottom: 0,
                 right: -5,
@@ -977,42 +1093,20 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                     <View className="flex flex-row justify-center gap-x-2 mb-4 mt-6 px-4">
                       <TouchableOpacity
                         className="flex w-1/2"
-                        disabled={
-                          !selectedItem?.latitude || !selectedItem?.longitude
-                        }
-                        onPress={() => {
-                          if (
-                            selectedItem?.latitude &&
-                            selectedItem?.longitude
-                          ) {
-                            const lat = selectedItem.latitude;
-                            const lon = selectedItem.longitude;
-                            const url = `https://www.google.com/maps?q=${lat},${lon}`;
-                            Linking.openURL(url);
-                          }
-                        }}
+                        onPress={handleLocationPress}
                       >
                         <View
-                          className={`flex flex-row items-center justify-center rounded-full py-2 border ${selectedItem?.latitude && selectedItem?.longitude
-                              ? "border-[#F83B4F]"
-                              : "border-[#9DB2CE]"
-                            }`}
+                          className="flex flex-row items-center justify-center rounded-full border border-[#F83B4F]"
+                          style={{
+                            height: 40,
+                          }}
                         >
                           <FontAwesome6
                             name="location-dot"
                             size={20}
-                            color={
-                              selectedItem?.latitude && selectedItem?.longitude
-                                ? "#F83B4F"
-                                : "#9DB2CE"
-                            }
+                            color="#F83B4F"
                           />
-                          <Text
-                            className={`text-base font-semibold ml-2 ${selectedItem?.latitude && selectedItem?.longitude
-                                ? "text-[#000000]"
-                                : "text-[#9DB2CE]"
-                              }`}
-                          >
+                          <Text className="text-base font-semibold ml-2 text-[#000000]">
                             {t("VisitPopup.Location")}
                           </Text>
                         </View>
@@ -1031,8 +1125,8 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                       </TouchableOpacity>
                     </View>
                     {selectedItem.city ||
-                      selectedItem.plotNo ||
-                      selectedItem.street ? (
+                    selectedItem.plotNo ||
+                    selectedItem.street ? (
                       <View className="flex text-center justify-center items-center ">
                         <Text className="text-sm font-semibold text-[#4E6393] mb-2">
                           {t("VisitPopup.Address")}
@@ -1084,14 +1178,20 @@ const Dashboard: React.FC<DashboardProps> = ({ navigation }) => {
                     colors={["#F2561D", "#FF1D85"]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
-                    className={`py-2 items-center justify-center rounded-full mt-4 ${i18n.language === "si"
-                        ? "px-24"
-                        : i18n.language === "ta"
-                          ? "px-24"
-                          : "px-[40%]"
-                      }`}
                     style={{
+                      height: 50,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 9999,
+                      marginTop: 16,
                       marginBottom: 30,
+                      paddingHorizontal:
+                        i18n.language === "si"
+                          ? 96
+                          : i18n.language === "ta"
+                            ? 96
+                            : "40%",
+                      overflow: "hidden",
                     }}
                   >
                     <Text

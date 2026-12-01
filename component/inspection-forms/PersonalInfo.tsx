@@ -16,7 +16,7 @@ import { MaterialIcons, FontAwesome } from "@expo/vector-icons";
 import FormTabs from "./FormTabs";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import countryData from "@/assets/json/country-flag.json";
 import sriLankaData from "@/assets/json/country-province.json";
 import districtData from "@/assets/json/country-districts.json";
@@ -29,6 +29,7 @@ import {
   PersonalInfo,
 } from "@/database/inspectionpersonal";
 import { updateLastScreen } from "@/database/inspectionprogress";
+import GlobalSearchModal from "../commons/GlobalSearchModal";
 
 interface District {
   en: string;
@@ -66,18 +67,27 @@ const Input = ({
       {label} {required && <Text className="text-black">*</Text>}
     </Text>
     <View
-      className={`bg-[#F6F6F6] rounded-3xl h-[50px] flex-row items-center ${error ? "border border-red-500" : ""
-        }`}
+      className={`bg-[#F6F6F6] rounded-3xl h-[50px] flex-row items-center ${
+        error ? "border border-red-500" : ""
+      }`}
     >
       <TextInput
         placeholder={placeholder}
         placeholderTextColor="#838B8C"
-        className="px-5  text-base text-black flex-1"
+        className="px-5  text-sm text-black"
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}
         autoCapitalize={isEmail ? "none" : "sentences"}
         autoCorrect={!isEmail}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          paddingVertical: 0,
+          fontSize: 12,
+          height: "100%",
+          includeFontPadding: false,
+        }}
       />
     </View>
     {error && (
@@ -97,11 +107,17 @@ type ValidationRule = {
 };
 
 const validateEmail = (email: string): boolean => {
-  const generalEmailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  const generalEmailRegex =
+    /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
+
   if (!generalEmailRegex.test(email)) return false;
 
   const emailLower = email.toLowerCase();
   const [localPart, domain] = emailLower.split("@");
+
+  if (domain.startsWith(".") || domain.endsWith(".") || domain.includes("..")) {
+    return false;
+  }
 
   if (domain === "gmail.com" || domain === "googlemail.com") {
     if (!/^[a-zA-Z0-9.+]+$/.test(localPart)) return false;
@@ -113,6 +129,12 @@ const validateEmail = (email: string): boolean => {
 
   const allowedTLDs = [".com", ".gov", ".lk"];
   return allowedTLDs.some((tld) => domain.endsWith(tld));
+};
+
+const requiredErrorKeys: Record<string, string> = {
+  house: "Error.HousePlotNumberIsRequired",
+  street: "Error.StreetNameIsRequired",
+  cityName: "Error.CityIsRequired",
 };
 
 const validateAndFormat = (
@@ -140,9 +162,9 @@ const validateAndFormat = (
   }
 
   if (rules.type === "house") {
-    value = value.replace(/[^a-zA-Z0-9 ]/g, "").replace(/^\s+/, "");
+    value = value.replace(/[^a-zA-Z0-9 /\-,.'’()]/g, "").replace(/^\s+/, "");
     if (rules.required && value.trim().length === 0) {
-      error = t(`Error.${rules.type} is required`);
+      error = t(requiredErrorKeys.house);
     }
   }
 
@@ -155,13 +177,15 @@ const validateAndFormat = (
         const domain = value.toLowerCase().split("@")[1];
         error =
           domain === "gmail.com" || domain === "googlemail.com"
-            ? t("Error.InvalidGmailAddressGmailAddressesCannotHaveConsecutiveDotsLeadingTrailingDotsOrSpecialCharacters")
+            ? t(
+                "Error.InvalidGmailAddressGmailAddressesCannotHaveConsecutiveDotsLeadingTrailingDotsOrSpecialCharacters",
+              )
             : t("Error.InvalidEmailAddress");
       } else if (rules.uniqueWith) {
         const isDuplicate = rules.uniqueWith.some(
           (key) =>
             formData[key]?.toLowerCase().trim() ===
-            value.toLowerCase().trim() && key !== currentKey,
+              value.toLowerCase().trim() && key !== currentKey,
         );
         if (isDuplicate) error = t("Error.EmailAddressesCannotBeTheSame");
       }
@@ -185,7 +209,7 @@ const validateAndFormat = (
       const isDuplicate = rules.uniqueWith.some(
         (key) =>
           formData[key]?.replace(/[^0-9]/g, "").replace(/^0+/, "") ===
-          numbersOnly && key !== currentKey,
+            numbersOnly && key !== currentKey,
       );
       if (isDuplicate) error = t("Error.LandNumbersCannotBeTheSame");
     }
@@ -197,7 +221,7 @@ const validateAndFormat = (
       value = value.charAt(0).toUpperCase() + value.slice(1);
     }
     if (rules.required && value.trim().length === 0) {
-      error = t(`Error.${rules.type} is required`);
+      error = t(requiredErrorKeys[rules.type as string]);
     }
   }
 
@@ -212,7 +236,7 @@ const validateAndFormat = (
       const isDuplicate = rules.uniqueWith.some(
         (key) =>
           formData[key]?.replace(/[^0-9]/g, "").replace(/^0+/, "") ===
-          numbersOnly && key !== currentKey,
+            numbersOnly && key !== currentKey,
       );
       if (isDuplicate) error = t("Error.LandNumbersCannotBeTheSame");
     }
@@ -229,59 +253,59 @@ const validateAllFields = (
     key: keyof PersonalInfo;
     rules: ValidationRule;
   }> = [
-      { key: "firstName", rules: { required: true, type: "firstName" } },
-      { key: "lastName", rules: { required: true, type: "lastName" } },
-      { key: "otherName", rules: { required: true, type: "otherName" } },
-      { key: "callName", rules: { required: true, type: "callName" } },
-      {
-        key: "phone1",
-        rules: {
-          required: true,
-          type: "phone1",
-          uniqueWith: ["phone2", "familyPhone", "landWork", "landHome"],
-        },
+    { key: "firstName", rules: { required: true, type: "firstName" } },
+    { key: "lastName", rules: { required: true, type: "lastName" } },
+    { key: "otherName", rules: { required: true, type: "otherName" } },
+    { key: "callName", rules: { required: true, type: "callName" } },
+    {
+      key: "phone1",
+      rules: {
+        required: true,
+        type: "phone1",
+        uniqueWith: ["phone2", "familyPhone", "landWork", "landHome"],
       },
-      {
-        key: "phone2",
-        rules: {
-          type: "phone2",
-          uniqueWith: ["phone1", "familyPhone", "landWork", "landHome"],
-        },
+    },
+    {
+      key: "phone2",
+      rules: {
+        type: "phone2",
+        uniqueWith: ["phone1", "familyPhone", "landWork", "landHome"],
       },
-      {
-        key: "familyPhone",
-        rules: {
-          required: true,
-          type: "familyPhone",
-          uniqueWith: ["phone1", "phone2", "landWork", "landHome"],
-        },
+    },
+    {
+      key: "familyPhone",
+      rules: {
+        required: true,
+        type: "familyPhone",
+        uniqueWith: ["phone1", "phone2", "landWork", "landHome"],
       },
-      {
-        key: "landHome",
-        rules: {
-          type: "landHome",
-          uniqueWith: ["phone1", "phone2", "familyPhone", "landWork"],
-        },
+    },
+    {
+      key: "landHome",
+      rules: {
+        type: "landHome",
+        uniqueWith: ["phone1", "phone2", "familyPhone", "landWork"],
       },
-      {
-        key: "landWork",
-        rules: {
-          type: "landWork",
-          uniqueWith: ["phone1", "phone2", "familyPhone", "landHome"],
-        },
+    },
+    {
+      key: "landWork",
+      rules: {
+        type: "landWork",
+        uniqueWith: ["phone1", "phone2", "familyPhone", "landHome"],
       },
-      {
-        key: "email1",
-        rules: { required: true, type: "email1", uniqueWith: ["email2"] },
-      },
-      {
-        key: "email2",
-        rules: { type: "email2", uniqueWith: ["email1"] },
-      },
-      { key: "house", rules: { required: true, type: "house" } },
-      { key: "street", rules: { required: true, type: "street" } },
-      { key: "cityName", rules: { required: true, type: "cityName" } },
-    ];
+    },
+    {
+      key: "email1",
+      rules: { required: true, type: "email1", uniqueWith: ["email2"] },
+    },
+    {
+      key: "email2",
+      rules: { type: "email2", uniqueWith: ["email1"] },
+    },
+    { key: "house", rules: { required: true, type: "house" } },
+    { key: "street", rules: { required: true, type: "street" } },
+    { key: "cityName", rules: { required: true, type: "cityName" } },
+  ];
 
   const errors: Record<string, string> = {};
 
@@ -331,7 +355,6 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
   });
 
   const [showDistrictDropdown, setShowDistrictDropdown] = useState(false);
-  const [districtSearch, setDistrictSearch] = useState("");
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [displayProvince, setDisplayProvince] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -340,7 +363,6 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
   const [displayCountry, setDisplayCountry] = useState(
     t("InspectionForm.SriLanka"),
   );
-  const [countrySearch, setCountrySearch] = useState("");
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [isNextEnabled, setIsNextEnabled] = useState(false);
   const [isExistingData, setIsExistingData] = useState(false);
@@ -394,8 +416,8 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
             setDisplayProvince(
               provinceObj
                 ? provinceObj.name[
-                i18n.language as keyof typeof provinceObj.name
-                ] || provinceObj.name.en
+                    i18n.language as keyof typeof provinceObj.name
+                  ] || provinceObj.name.en
                 : "",
             );
 
@@ -405,13 +427,10 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
             setDisplayCountry(
               countryObj
                 ? countryObj.name[
-                i18n.language as keyof typeof countryObj.name
-                ] || countryObj.name.en
+                    i18n.language as keyof typeof countryObj.name
+                  ] || countryObj.name.en
                 : localData.country || "Sri Lanka",
             );
-
-            // Delay validation errors until form interaction
-
           } else {
             setIsExistingData(false);
           }
@@ -666,7 +685,7 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
       setIsExistingData(true);
       Alert.alert(
         t("Main.Success"),
-        t("InspectionForm.Data saved successfuDataSavedSuccessfully"),
+        t("InspectionForm.DataSavedSuccessfully"),
         [
           {
             text: t("Main.OK"),
@@ -693,24 +712,21 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
     }
   };
 
-  const getFilteredDistricts = () => {
-    const countryDistricts = districts[selectedCountry] || [];
-    if (countryDistricts.length === 0) return [];
-    if (districtSearch.trim()) {
-      const searchTerm = districtSearch.toLowerCase();
-      return countryDistricts.filter(
-        (d) =>
-          d.en.toLowerCase().includes(searchTerm) ||
-          d.si.includes(districtSearch) ||
-          d.ta.includes(districtSearch),
-      );
-    }
-    return countryDistricts;
+  const getTranslatedDistrict = (district: {
+    en: string;
+    si: string;
+    ta: string;
+  }) => {
+    const lang = i18n.language;
+    return district[lang as keyof typeof district] || district.en;
   };
 
-  const clearSearch = () => setDistrictSearch("");
+  const selectDistrict = (districtEn: string) => {
+    const district = (districts[selectedCountry] || []).find(
+      (d) => d.en === districtEn,
+    );
+    if (!district) return;
 
-  const selectDistrict = (district: { en: string; si: string; ta: string }) => {
     setSelectedDistrict(district.en);
     const province = sriLankaData["Sri Lanka"].provinces.find((prov) =>
       prov.districts.some((d) => d.en === district.en),
@@ -718,7 +734,7 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
 
     const displayProv = province
       ? province.name[i18n.language as keyof typeof province.name] ||
-      province.name.en
+        province.name.en
       : "";
 
     setSelectedProvince(province?.name.en || null);
@@ -735,63 +751,10 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
     setShowDistrictDropdown(false);
   };
 
-  const getFilteredCountries = () => {
-    if (!countryData || countryData.length === 0) return [];
-    if (!countrySearch) return countryData;
-    const term = countrySearch.toLowerCase();
-    return countryData.filter(
-      (c) =>
-        c.name.en.toLowerCase().includes(term) ||
-        c.name.si.includes(countrySearch) ||
-        c.name.ta.includes(countrySearch),
-    );
-  };
+  const handleCountrySelect = (countryEn: string) => {
+    const country = countryData.find((c) => c.name.en === countryEn);
+    if (!country) return;
 
-  const getTranslatedDistrict = (district: {
-    en: string;
-    si: string;
-    ta: string;
-  }) => {
-    const lang = i18n.language;
-    return district[lang as keyof typeof district] || district.en;
-  };
-
-  const renderDistrictItem = ({
-    item,
-  }: {
-    item: { en: string; si: string; ta: string };
-  }) => (
-    <TouchableOpacity
-      className="px-4 py-3"
-      onPress={() => selectDistrict(item)}
-    >
-      <Text className="text-base text-gray-800">
-        {getTranslatedDistrict(item)}
-      </Text>
-    </TouchableOpacity>
-  );
-
-  const renderDistrictSearchInput = () => (
-    <View className="px-4 py-2 border-b border-gray-200">
-      <View className="bg-gray-100 h-[50px] rounded-3xl px-3 flex-row items-center">
-        <MaterialIcons name="search" size={20} color="#666" />
-        <TextInput
-          placeholder={t("AddOfficer.SearchDistrict...") || "Search district..."}
-          value={districtSearch}
-          onChangeText={setDistrictSearch}
-          className="flex-1 ml-2 text-base"
-          placeholderTextColor="#666"
-        />
-        {districtSearch ? (
-          <TouchableOpacity onPress={clearSearch}>
-            <MaterialIcons name="close" size={20} color="#666" />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-    </View>
-  );
-
-  const handleCountrySelect = (country: any) => {
     setSelectedDistrict(null);
     setSelectedProvince(null);
     setDisplayProvince("");
@@ -807,30 +770,6 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
     });
     setShowCountryDropdown(false);
   };
-
-  const renderSearchInput = (
-    value: string,
-    onChangeText: (text: string) => void,
-    placeholder: string,
-  ) => (
-    <View className="px-4 py-2 border-b border-gray-200">
-      <View className="bg-gray-100 h-[50px] rounded-3xl px-3 flex-row items-center">
-        <MaterialIcons name="search" size={20} color="#666" />
-        <TextInput
-          placeholder={placeholder}
-          value={value}
-          onChangeText={onChangeText}
-          className="flex-1 ml-2 text-base"
-          placeholderTextColor="#666"
-        />
-        {value ? (
-          <TouchableOpacity onPress={() => onChangeText("")}>
-            <MaterialIcons name="close" size={20} color="#666" />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-    </View>
-  );
 
   const handleExit = () => {
     navigation.navigate("Main", {
@@ -863,11 +802,30 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
     }
   };
 
+  // Data shaped for GlobalSearchModal
+  const countryModalData = countryData.map((c) => ({
+    label: c.name[i18n.language as keyof typeof c.name] || c.name.en,
+    value: c.name.en,
+    en: c.name.en,
+    si: c.name.si,
+    ta: c.name.ta,
+    emoji: c.emoji,
+    dial_code: c.dial_code,
+    code: c.code,
+  }));
+
+  const districtModalData = (districts[selectedCountry] || []).map((d) => ({
+    label: getTranslatedDistrict(d),
+    value: d.en,
+    en: d.en,
+    si: d.si,
+    ta: d.ta,
+  }));
+
   return (
     <KeyboardAvoidingView
-      behavior="padding"
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: "white" }}
-      keyboardVerticalOffset={Platform.OS === "android" ? -200 : 0}
     >
       <View className="flex-1 bg-[#F3F3F3]">
         <FormTabs
@@ -875,6 +833,7 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
           navigation={navigation}
           requestId={requestId}
           onTabPress={handleTabPress}
+          isCurrentFormValid={isNextEnabled}
         />
 
         <ScrollView
@@ -1094,7 +1053,7 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
             >
               <View className="bg-[#F6F6F6] rounded-full px-5 py-4 flex-row items-center justify-between">
                 <Text
-                  className={`text-base ${selectedCountry ? "text-black" : "text-[#838B8C]"}`}
+                  className={`text-sm ${selectedCountry ? "text-black" : "text-[#838B8C]"}`}
                 >
                   {displayCountry || t("InspectionForm.SelectCountry")}
                 </Text>
@@ -1117,13 +1076,17 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
                 >
                   <View className="bg-[#F6F6F6] rounded-full px-5 py-4 flex-row items-center justify-between">
                     <Text
-                      className={`text-base ${selectedDistrict ? "text-black" : "text-[#838B8C]"}`}
+                      className={`text-sm ${selectedDistrict ? "text-black" : "text-[#838B8C]"}`}
                     >
                       {selectedDistrict
                         ? t(`Districts.${selectedDistrict}`)
                         : t("InspectionForm.SelectDistrict")}
                     </Text>
-                    <MaterialIcons name="arrow-drop-down" size={24} color="#666" />
+                    <MaterialIcons
+                      name="arrow-drop-down"
+                      size={24}
+                      color="#666"
+                    />
                   </View>
                 </TouchableOpacity>
                 {errors.district && (
@@ -1147,111 +1110,69 @@ const InspectionForm1: React.FC<InspectionForm1Props> = ({ navigation }) => {
                 </Text>
                 <View className="bg-[#F6F6F6] rounded-full px-5 py-4">
                   <Text
-                    className={`text-base ${selectedProvince ? "text-black" : "text-[#838B8C]"}`}
+                    className={`text-sm ${selectedProvince ? "text-black" : "text-[#838B8C]"}`}
                   >
-                    {selectedProvince
-                      ? displayProvince
-                      : t("InspectionForm.SelectProvince")}
+                    {selectedProvince ? displayProvince : "----"}
                   </Text>
                 </View>
               </View>
             </>
           )}
         </ScrollView>
+        <FormFooterButton
+          exitText={t("InspectionForm.Exit")}
+          nextText={t("InspectionForm.Next")}
+          isNextEnabled={isNextEnabled}
+          onExit={handleExit}
+          onNext={handleNext}
+        />
       </View>
 
-      <Modal
+      <GlobalSearchModal
         visible={showDistrictDropdown}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowDistrictDropdown(false)}
-      >
-        <View className="flex-1 bg-black/50 justify-center items-center">
-          <View className="bg-white rounded-2xl w-10/12 max-h-3/4">
-            <View className="flex-row justify-between items-center px-4 py-3 border-b border-gray-200">
-              <Text className="text-lg font-semibold">
-                {t("AddOfficer.SelectDistricts")}
-              </Text>
-              <TouchableOpacity onPress={() => setShowDistrictDropdown(false)}>
-                <MaterialIcons name="close" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
+        onClose={() => setShowDistrictDropdown(false)}
+        title={t("AddOfficer.SelectDistricts")}
+        data={districtModalData}
+        selectedItems={selectedDistrict ? [selectedDistrict] : []}
+        onSelect={(items) => {
+          if (items.length > 0) selectDistrict(items[0]);
+        }}
+        searchPlaceholder={
+          t("AddOfficer.SearchDistrict...") || "Search district..."
+        }
+        noResultsText={t("AddOfficer.NoDistrictsFound") || "No districts found"}
+        searchKeys={["en", "si", "ta"]}
+      />
 
-            {renderDistrictSearchInput()}
-
-            <FlatList
-              data={getFilteredDistricts()}
-              keyExtractor={(item) => item.en}
-              renderItem={renderDistrictItem}
-              showsVerticalScrollIndicator={false}
-              className="max-h-64"
-              ListEmptyComponent={
-                <View className="px-4 py-8 items-center">
-                  <Text className="text-gray-500 text-base">
-                    {t("AddOfficer.NoDistrictsFound")}
-                  </Text>
-                </View>
-              }
-            />
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
+      <GlobalSearchModal
         visible={showCountryDropdown}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowCountryDropdown(false)}
-      >
-        <View className="flex-1 bg-black/50 justify-center items-center">
-          <View className="bg-white rounded-2xl w-10/12 max-h-3/4">
-            <View className="flex-row justify-between items-center px-4 py-3 border-b border-gray-200">
-              <Text className="text-lg font-semibold">
-                {t("AddOfficer.SelectCountry")}
-              </Text>
-              <TouchableOpacity onPress={() => setShowCountryDropdown(false)}>
-                <MaterialIcons name="close" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
+        onClose={() => setShowCountryDropdown(false)}
+        title={t("AddOfficer.SelectCountry")}
+        data={countryModalData}
+        selectedItems={selectedCountry ? [selectedCountry] : []}
+        onSelect={(items) => {
+          if (items.length > 0) handleCountrySelect(items[0]);
+        }}
+        searchPlaceholder={
+          t("AddOfficer.SearchCountry...") || "Search country..."
+        }
+        noResultsText={t("AddOfficer.NoCountryFound") || "No country found"}
+        searchKeys={["en", "si", "ta"]}
+        renderItem={(item, isSelected, onToggle, isLast) => (
+          <TouchableOpacity
+            key={item.value}
+            className={`px-4 py-3 flex-row items-center ${
+              !isLast ? "border-b border-gray-200" : ""
+            }`}
+            onPress={onToggle}
+          >
+            <Text className="text-2xl w-10">{item.emoji}</Text>
 
-            {renderSearchInput(
-              countrySearch,
-              setCountrySearch,
-              t("AddOfficer.SearchCountry..."),
-            )}
-
-            <FlatList
-              data={getFilteredCountries()}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  className="px-4 py-3 flex-row items-center"
-                  onPress={() => handleCountrySelect(item)}
-                >
-                  <Text className="text-2xl mr-3">{item.emoji}</Text>
-                  <View className="flex-1">
-                    <Text className="text-base text-gray-800 font-medium">
-                      {item.name[i18n.language as keyof typeof item.name] ||
-                        item.name.en}
-                    </Text>
-                    <Text className="text-sm text-gray-600">
-                      {item.dial_code}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              )}
-              keyExtractor={(item) => item.code}
-              showsVerticalScrollIndicator={false}
-              className="max-h-96"
-            />
-          </View>
-        </View>
-      </Modal>
-      <FormFooterButton
-        exitText={t("InspectionForm.Exit")}
-        nextText={t("InspectionForm.Next")}
-        isNextEnabled={isNextEnabled}
-        onExit={handleExit}
-        onNext={handleNext}
+            <Text className="text-base text-gray-800 font-medium flex-1">
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        )}
       />
     </KeyboardAvoidingView>
   );

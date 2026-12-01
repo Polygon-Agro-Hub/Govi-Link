@@ -11,15 +11,12 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
+  Dimensions,
 } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RootStackParamList } from "../types/types";
-import {
-  widthPercentageToDP as wp,
-  heightPercentageToDP as hp,
-} from "react-native-responsive-screen";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
@@ -38,6 +35,8 @@ interface AddComplaintScreenProps {
   navigation: AddComplaintScreenNavigationProp;
 }
 
+const { height: SCREEN_HEIGHT } = Dimensions.get("window");
+
 const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
   navigation,
 }) => {
@@ -45,7 +44,7 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
   const [complaintText, setComplaintText] = useState<string>("");
   const [category, setCategory] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const categoryModal = useModal();
 
@@ -73,13 +72,22 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
         const response = await axios.get(
           `${environment.API_BASE_URL}api/complaint/get-complain-category`,
         );
+
         if (response.data.status === "success") {
           const mappedCategories = response.data.data
-            .map((item: any) => ({
-              label: item.categoryEnglish,
-              value: item.id,
-              key: item.id,
-            }))
+            .map((item: any) => {
+              let label = item.categoryEnglish;
+              if (i18n.language === "si") {
+                label = item.categorySinhala || item.categoryEnglish;
+              } else if (i18n.language === "ta") {
+                label = item.categoryTamil || item.categoryEnglish;
+              }
+              return {
+                label,
+                value: item.id,
+                key: item.id,
+              };
+            })
             .filter((item: { key: any }) => item.key);
 
           setCategory(mappedCategories);
@@ -90,26 +98,22 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
     };
 
     fetchComplainCategory();
-  }, []);
+  }, [i18n.language]);
 
   const handleSubmit = async () => {
     Keyboard.dismiss();
 
     if (!selectedCategory && !complaintText.trim()) {
-      Alert.alert(
-        t("Error.Sorry"),
-        t("AddComplaint.PleaseFillOutAllFields"),
-        [{ text: t("Main.OK") }],
-      );
+      Alert.alert(t("Error.Sorry"), t("AddComplaint.PleaseFillOutAllFields"), [
+        { text: t("Main.OK") },
+      ]);
       return;
     }
 
     if (!selectedCategory && complaintText.trim()) {
-      Alert.alert(
-        t("Error.Sorry"),
-        t("AddComplaint.PleaseSelectACategory"),
-        [{ text: t("Main.OK") }],
-      );
+      Alert.alert(t("Error.Sorry"), t("AddComplaint.PleaseSelectACategory"), [
+        { text: t("Main.OK") },
+      ]);
       return;
     }
 
@@ -127,9 +131,7 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
       if (!storedToken) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Error.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         return;
@@ -157,8 +159,18 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
         [{ text: t("Main.Ok") }],
       );
       resetForm();
-      navigation.navigate("Main", { screen: "Dashboard" });
-    } catch (error: unknown) {
+      navigation.replace("ComplainHistory");
+    } catch (error: any) {
+      if (error?.response?.data?.code === "PROFANITY_DETECTED") {
+        Alert.alert(
+          t("Main.Sorry") || t("Error.Sorry"),
+          t("AddComplaint.ProhibitedLanguageDetected") ||
+            error?.response?.data?.message ||
+            "Your complaint contains prohibited or inappropriate language. Please remove it and try again.",
+          [{ text: t("Main.OK") }],
+        );
+        return;
+      }
       if (error instanceof Error) {
         console.error("Error message:", error.message);
         Alert.alert(
@@ -168,9 +180,11 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
         );
       } else {
         console.error("An unknown error occurred.");
-        Alert.alert(t("Error.Sorry"), t("Main.SomethingWentWrongPleaseTryAgainLater"), [
-          { text: t("Main.OK") },
-        ]);
+        Alert.alert(
+          t("Error.Sorry"),
+          t("Main.SomethingWentWrongPleaseTryAgainLater"),
+          [{ text: t("Main.OK") }],
+        );
       }
     } finally {
       setLoading(false);
@@ -193,7 +207,6 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.select({ ios: 60, android: 0 })}
       style={{ flex: 1, backgroundColor: "white" }}
     >
       <CustomHeader
@@ -206,8 +219,8 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
         keyboardShouldPersistTaps="handled"
         className="flex-1 bg-white px-0"
       >
-        <View className="flex-1 p-6">
-          <View className="items-center mb-6 -mt-12">
+        <View className="flex-1 px-6">
+          <View className="items-center mb-6 ">
             <Image
               source={require("@/assets/images/complaint/add-complaint.webp")}
               style={{
@@ -224,7 +237,6 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
           <TouchableOpacity
             onPress={categoryModal.show}
             className="bg-[#F6F6F6] border border-[#F6F6F6] rounded-3xl px-5 flex-row items-center justify-between h-[50px]"
-            
           >
             <Text
               className={`text-base ${selectedCategory ? "text-black" : "text-[#434343]"}`}
@@ -254,11 +266,12 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
                 }
                 if (text.length > 0) {
                   const firstChar = text.charAt(0);
-                  const isAlphabetic = /^[a-zA-Z]$/.test(firstChar);
+                  const isAlphabetic =
+                    /^[a-zA-Z\u0D80-\u0DFF\u0B80-\u0BFF]$/.test(firstChar);
                   if (!isAlphabetic) {
                     return;
                   }
-                  if (text.length === 1) {
+                  if (text.length === 1 && /^[a-zA-Z]$/.test(firstChar)) {
                     text = text.toUpperCase();
                   }
                 }
@@ -268,32 +281,68 @@ const AddComplaintScreen: React.FC<AddComplaintScreenProps> = ({
             />
           </View>
 
-          <TouchableOpacity
-            onPress={handleSubmit}
-            className="mx-auto shadow-lg px-6 w-full pb-8"
-            disabled={loading}
+          <View
+            style={{ width: "100%", alignItems: "center", marginBottom: 20 }}
           >
-            <LinearGradient
-              colors={["#F2561D", "#FF1D85"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              className="py-3 rounded-3xl flex-row items-center justify-center h-[50px]"
-              style={{ overflow: "hidden" }}
+            <View
+              style={{
+                width: "100%",
+                borderRadius: 999,
+                shadowColor: "#FF1D85",
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.45,
+                shadowRadius: 12,
+                elevation: 12,
+              }}
             >
-              {loading ? (
-                <>
-                  <ActivityIndicator size="small" color="#fff" />
-                  <Text className="text-white text-lg font-bold ml-2">
-                    {t("AddComplaint.Submitting...")}
-                  </Text>
-                </>
-              ) : (
-                <Text className="text-white text-lg font-bold">
-                  {t("AddComplaint.Submit")}
-                </Text>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSubmit}
+                disabled={loading}
+                activeOpacity={0.8}
+                style={{ width: "100%", borderRadius: 999 }}
+              >
+                <LinearGradient
+                  colors={["#F2561D", "#FF1D85"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{
+                    borderRadius: 999,
+                    paddingVertical: 16,
+                    width: "100%",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexDirection: "row",
+                  }}
+                >
+                  {loading ? (
+                    <>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text
+                        style={{
+                          color: "white",
+                          fontSize: SCREEN_HEIGHT > 900 ? 20 : 18,
+                          fontWeight: "700",
+                          marginLeft: 8,
+                        }}
+                      >
+                        {t("AddComplaint.Submitting...")}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text
+                      style={{
+                        color: "white",
+                        fontSize: SCREEN_HEIGHT > 900 ? 20 : 18,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {t("AddComplaint.Submit")}
+                    </Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       </ScrollView>
 

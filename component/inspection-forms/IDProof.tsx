@@ -22,7 +22,7 @@ import {
 import FormTabs from "./FormTabs";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import { RouteProp, useFocusEffect, useRoute } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import { CameraScreen } from "@/Items/CameraScreen";
@@ -38,6 +38,19 @@ import CameraAccess from "../permission/CameraAccess";
 
 type IDProofProps = {
   navigation: any;
+};
+
+type IdProofTypeConfig = { label: string; requiredError: string };
+
+const idProofTypeConfig: Record<string, IdProofTypeConfig> = {
+  "NIC Number": {
+    label: "InspectionForm.NICNumber",
+    requiredError: "Error.NicNumberIsRequired",
+  },
+  "Driving License ID": {
+    label: "InspectionForm.DrivingLicenseID",
+    requiredError: "Error.DrivingLicenseIdIsRequired",
+  },
 };
 
 const UploadButton = ({
@@ -73,7 +86,7 @@ const UploadButton = ({
         />
         <TouchableOpacity
           onPress={onClear}
-          className="absolute top-2 right-2 bg-[#f21d1d] p-2 rounded-full"
+          className="absolute top-[-8] right-[-7] bg-[#f21d1d] p-1 rounded-full"
         >
           <AntDesign name="close" size={16} color="white" />
         </TouchableOpacity>
@@ -104,8 +117,8 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
   >(null);
 
   const idProofOptions = [
-    { key: "NIC Number", label: "NIC Number" },
-    { key: "Driving License ID", label: "Driving License" },
+    { key: "NIC Number", label: "InspectionForm.NICNumber" },
+    { key: "Driving License ID", label: "InspectionForm.DrivingLicense" },
   ];
 
   useEffect(() => {
@@ -130,14 +143,19 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
 
   const validateIdNumber = (pType: string, pNumber: string): string => {
     if (!pType) return "";
-    if (!pNumber.trim()) return t(`Error.${pType} is required`);
-    if (pType === "NIC Number" && !validateNicNumber(pNumber)) {
+    if (!pNumber.trim()) {
       return t(
-        "Error.NicNumberMustBe9DigitsFollowedByVOr12Digits",
+        idProofTypeConfig[pType]?.requiredError ??
+          "Error.SomethingWentWrongPleaseTryAgainLater",
       );
     }
+    if (pType === "NIC Number" && !validateNicNumber(pNumber)) {
+      return t("Error.NicNumberMustBe9DigitsFollowedByVOr12Digits");
+    }
     if (pType === "Driving License ID" && !validateDrivingLicense(pNumber)) {
-      return t("Error.PleaseEnterAValidLicenseIdNumber1CapitalLetter7DigitsOr1012Digits");
+      return t(
+        "Error.PleaseEnterAValidLicenseIdNumber1CapitalLetter7DigitsOr1012Digits",
+      );
     }
     return "";
   };
@@ -256,16 +274,19 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
 
     let error = "";
     if (rules.required && value.trim().length === 0) {
-      error = t(`Error.${rules.type} is required`);
-    } else if (formData.pType === "NIC Number" && !validateNicNumber(value)) {
       error = t(
-        "Error.NicNumberMustBe9DigitsFollowedByVOr12Digits",
+        idProofTypeConfig[rules.type]?.requiredError ??
+          "Error.SomethingWentWrongPleaseTryAgainLater",
       );
+    } else if (formData.pType === "NIC Number" && !validateNicNumber(value)) {
+      error = t("Error.NicNumberMustBe9DigitsFollowedByVOr12Digits");
     } else if (
       formData.pType === "Driving License ID" &&
       !validateDrivingLicense(value)
     ) {
-      error = t("Error.PleaseEnterAValidLicenseIdNumber1CapitalLetter7DigitsOr1012Digits");
+      error = t(
+        "Error.PleaseEnterAValidLicenseIdNumber1CapitalLetter7DigitsOr1012Digits",
+      );
     }
 
     setErrors((prev) => ({ ...prev, nic: error }));
@@ -484,21 +505,10 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
     }
   };
 
-  if (showCameraAccess) {
-    return (
-      <CameraAccess
-        navigation={navigation}
-        onPermissionGranted={handleCameraPermissionGranted}
-        returnScreen="IDProof"
-      />
-    );
-  }
-
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, backgroundColor: "white" }}
-      keyboardVerticalOffset={Platform.OS === "android" ? -200 : 0}
     >
       <View className="flex-1 bg-[#F3F3F3]">
         <FormTabs
@@ -506,6 +516,7 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
           navigation={navigation}
           requestId={requestId}
           onTabPress={handleTabPress}
+          isCurrentFormValid={isNextEnabled}
         />
 
         <ScrollView
@@ -518,7 +529,7 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
           <View className="relative mb-4">
             <Text className="text-sm text-[#070707] mb-2">
               <Text className="text-black">
-                {t("InspectionForm.IDProof Type")} *
+                {t("InspectionForm.IdProofType")} *
               </Text>
             </Text>
             <TouchableOpacity
@@ -530,7 +541,10 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
                   className={`text-base ${formData.pType ? "text-black" : "text-[#838B8C]"}`}
                 >
                   {formData.pType
-                    ? t(`InspectionForm.${formData.pType}`)
+                    ? t(
+                        idProofTypeConfig[formData.pType]?.label ??
+                          formData.pType,
+                      )
                     : t("InspectionForm.SelectProofType")}
                 </Text>
                 <MaterialIcons name="arrow-drop-down" size={24} color="#666" />
@@ -548,13 +562,22 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
                   </Text>
                 </Text>
                 <View
-                  className={`bg-[#F6F6F6] rounded-3xl flex-row items-center ${errors.nic ? "border border-red-500" : ""
-                    }`}
+                  className={`bg-[#F6F6F6] rounded-3xl flex-row items-center ${
+                    errors.nic ? "border border-red-500" : ""
+                  }`}
                 >
                   <TextInput
                     placeholder="----"
-                    placeholderTextColor="#7D7D7D"
-                    className="flex-1 px-2 h-[50px] text-base text-black ml-4"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      paddingVertical: 0,
+                      fontSize: 12,
+                      height: 50,
+                      includeFontPadding: false,
+                    }}
+                    placeholderTextColor="#7F7F7F"
+                    className="px-2  text-sm text-black ml-4"
                     value={formData.pNumber}
                     onChangeText={handleIdNumberChange}
                     underlineColorAndroid="transparent"
@@ -621,11 +644,15 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
           activeOpacity={1}
           onPress={() => setShowIdProofDropdown(false)}
         >
-          <View className="bg-white rounded-2xl p-4 w-10/12">
+          <View className="bg-white rounded-2xl px-2 py-2 w-2/3">
             {idProofOptions.map((option, index) => (
               <TouchableOpacity
                 key={option.key}
-                className={`py-4 ${index < idProofOptions.length - 1 ? "border-b border-gray-200" : ""}`}
+                className={`py-4 items-center justify-center ${
+                  index < idProofOptions.length - 1
+                    ? "border-b border-gray-200"
+                    : ""
+                }`}
                 onPress={() => {
                   setShowIdProofDropdown(false);
                   setErrors({});
@@ -637,7 +664,9 @@ const IDProof: React.FC<IDProofProps> = ({ navigation }) => {
                   });
                 }}
               >
-                <Text className="text-base text-black">{option.label}</Text>
+                <Text className="text-base text-black text-center">
+                  {t(option.label)}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>

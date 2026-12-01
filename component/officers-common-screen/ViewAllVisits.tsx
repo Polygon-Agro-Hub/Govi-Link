@@ -7,6 +7,7 @@ import {
   ScrollView,
   Modal,
   Linking,
+  Alert,
   ActivityIndicator,
   RefreshControl,
   Animated,
@@ -20,10 +21,14 @@ import dayjs from "dayjs";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
-import { environment } from "@/environment/environment";
-import { Ionicons, FontAwesome6 } from "@expo/vector-icons";
+import environment from "@/environment/environment";
+import { Ionicons, FontAwesome6, Entypo } from "@expo/vector-icons";
 import { RouteProp } from "@react-navigation/native";
 import NoDataComponent from "../commons/NoDataComponent";
+import { useSelector } from "react-redux";
+import type { RootState } from "@/services/store";
+import LocationAccess from "../permission/LocationAccess";
+import * as Location from "expo-location";
 
 type ViewAllVisitsNavigationProps = StackNavigationProp<
   RootStackParamList,
@@ -65,6 +70,17 @@ interface VisitItem {
 
 const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
   const { t, i18n } = useTranslation();
+  const userRole = useSelector((state: RootState) => state.auth.jobRole);
+  const [storedRole, setStoredRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    const getRole = async () => {
+      const role = await AsyncStorage.getItem("jobRole");
+      setStoredRole(role);
+    };
+    getRole();
+  }, []);
+
   const officerId = route.params?.officerId ?? "";
   const today = dayjs();
   const [selectedDate, setSelectedDate] = useState(dayjs());
@@ -131,6 +147,7 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
   });
   const [showPopup, setShowPopup] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [showLocationAccess, setShowLocationAccess] = useState(false);
   const scrollRef = React.useRef<ScrollView>(null);
   const translateY = useRef(new Animated.Value(0)).current;
 
@@ -241,8 +258,51 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
     );
   };
 
-  const shouldShowBackButton =
-    officerId && officerId.toString().startsWith("FIO");
+  const openFarmLocation = () => {
+    if (selectedItem?.latitude && selectedItem?.longitude) {
+      const lat = selectedItem.latitude;
+      const lon = selectedItem.longitude;
+      const url = `https://www.google.com/maps?q=${lat},${lon}`;
+      Linking.openURL(url);
+    } else {
+      setShowPopup(false);
+      setTimeout(() => {
+        Alert.alert(
+          t("VisitPopup.NoLocationTitle"),
+          t("VisitPopup.NoLocationMessage")
+        );
+      }, 400);
+    }
+  };
+
+  const handleLocationPermissionGranted = () => {
+    setShowLocationAccess(false);
+    openFarmLocation();
+  };
+
+  const handleLocationPress = async () => {
+    const { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== "granted") {
+      setShowPopup(false);
+      setTimeout(() => setShowLocationAccess(true), 300);
+    } else {
+      openFarmLocation();
+    }
+  };
+
+  const effectiveRole = userRole || storedRole;
+  const shouldShowBackButton = effectiveRole === "Field Officer";
+
+  if (showLocationAccess) {
+    return (
+      <LocationAccess
+        navigation={navigation as any}
+        onPermissionGranted={handleLocationPermissionGranted}
+        returnScreen="ViewAllVisits"
+        onBackPress={() => setShowLocationAccess(false)}
+      />
+    );
+  }
 
   return (
     <View className="flex-1 bg-[#F5F7FB] pt-4">
@@ -250,9 +310,15 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
         {shouldShowBackButton && (
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            className="absolute left-4 bg-[#EAEAEA] rounded-full h-8 w-8 items-center justify-center"
+            className="absolute left-4 bg-[#EAEAEA] rounded-full w-12 h-12 items-center justify-center"
           >
-            <Ionicons name="chevron-back" size={24} color="#000" />
+             <Entypo
+              name="chevron-left"
+              size={24}
+              color="black"
+              className="rounded-full p-3"
+              style={{ marginLeft: -1  ,marginTop:-1}}
+            />
           </TouchableOpacity>
         )}
         <View className="items-center">
@@ -274,10 +340,17 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
-            className={`flex-row items-center px-2 h-10 rounded-full mr-2 border ${
-              isOverdueSelected ? "border-transparent" : "border-[#F83B4F]"
-            }`}
-            style={{ overflow: "hidden" }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 8,
+              height: 40,
+              borderRadius: 9999,
+              marginRight: 8,
+              borderWidth: 1,
+              borderColor: isOverdueSelected ? "transparent" : "#F83B4F",
+              overflow: "hidden",
+            }}
           >
             <View className="flex-row items-center">
               <Text
@@ -321,8 +394,20 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
                       colors={["#F2561D", "#FF1D85"]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
-                      className="border flex-row gap-x-2 rounded-full w-20 h-10 items-center justify-center border-transparent ml-2 pl-2"
-                      style={{ overflow: "hidden" }}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: 80,
+                        height: 40,
+                        borderRadius: 9999,
+                        borderWidth: 1,
+                        borderColor: "transparent",
+                        marginLeft: 8,
+                        paddingLeft: 8,
+                        overflow: "hidden",
+                        gap: 4,
+                      }}
                     >
                       <Text className="font-semibold text-white">
                         {dayNumber}
@@ -407,6 +492,8 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
                     item.completionPercentage < "20"
                   ) {
                     displayStatus = `${t("Visits.Pending")} (${item.completedClusterCount}/${item.totalClusterCount})`;
+                  } else if (item.status === "Ongoing") {
+                    displayStatus = `${t("Visits.Ongoing")} (${item.completedClusterCount || 0}/${item.totalClusterCount})`;
                   } else {
                     displayStatus = `${t("Visits.Pending")} (0/${item.totalClusterCount})`;
                   }
@@ -497,10 +584,12 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
                         </Text>
                       ) : null}
 
-                      <Text className="text-[12px] font-medium text-[#4E6393] mt-1">
-                        {t(`Districts.${item.district}`)}{" "}
-                        {t("VisitPopup.District")}
-                      </Text>
+                      {item.district ? (
+                        <Text className="text-[12px] font-medium text-[#4E6393] mt-1">
+                          {t(`Districts.${item.district}`)}{" "}
+                          {t("VisitPopup.District")}
+                        </Text>
+                      ) : null}
 
                       <Text className="text-[12px] text-[#FF1D85] mt-1">
                         {displayStatus}
@@ -555,13 +644,13 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
 
               {selectedItem && (
                 <>
-                  <Text className="text-base font-semibold text-[#747474]">
+                  <Text className="text-lg font-semibold text-[#747474]">
                     #{selectedItem.jobId || "N/A"}
                   </Text>
-                  <Text className="text-lg font-bold mt-2">
+                  <Text className="text-xl font-bold mt-2">
                     {selectedItem.farmerName || "N/A"}
                   </Text>
-                  <Text className="text-base font-semibold mt-1">
+                  <Text className="text-lg font-semibold mt-1">
                     {(() => {
                       if (selectedItem.propose === "Individual") {
                         switch (i18n.language) {
@@ -585,48 +674,29 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
                     })()}
                   </Text>
 
-                  <Text className="text-sm font-medium text-[#4E6393] mt-1">
-                    {t(`Districts.${selectedItem.district}`)}{" "}
-                    {t("VisitPopup.District")}
-                  </Text>
+                  {selectedItem.district ? (
+                    <Text className="text-base font-medium text-[#4E6393] mt-1">
+                      {t(`Districts.${selectedItem.district}`)}{" "}
+                      {t("VisitPopup.District")}
+                    </Text>
+                  ) : null}
                   <View className="flex flex-row justify-center gap-x-2 mb-4 mt-6 px-4">
                     <TouchableOpacity
                       className="flex w-1/2"
-                      disabled={
-                        !selectedItem?.latitude || !selectedItem?.longitude
-                      }
-                      onPress={() => {
-                        if (selectedItem?.latitude && selectedItem?.longitude) {
-                          const lat = selectedItem.latitude;
-                          const lon = selectedItem.longitude;
-                          const url = `https://www.google.com/maps?q=${lat},${lon}`;
-                          Linking.openURL(url);
-                        }
-                      }}
+                      onPress={handleLocationPress}
                     >
                       <View
-                        className={`flex flex-row items-center justify-center rounded-full h-[50px] border ${
-                          selectedItem?.latitude && selectedItem?.longitude
-                            ? "border-[#F83B4F]"
-                            : "border-[#9DB2CE]"
-                        }`}
+                        className="flex flex-row items-center justify-center rounded-full border border-[#F83B4F]"
+                        style={{
+                          height: 40,
+                        }}
                       >
                         <FontAwesome6
                           name="location-dot"
                           size={20}
-                          color={
-                            selectedItem?.latitude && selectedItem?.longitude
-                              ? "#F83B4F"
-                              : "#9DB2CE"
-                          }
+                          color="#F83B4F"
                         />
-                        <Text
-                          className={`text-base font-semibold ml-2 ${
-                            selectedItem?.latitude && selectedItem?.longitude
-                              ? "text-[#000000]"
-                              : "text-[#9DB2CE]"
-                          }`}
-                        >
+                        <Text className="text-base font-semibold ml-2 text-[#000000]">
                           {t("VisitPopup.Location")}
                         </Text>
                       </View>
@@ -636,7 +706,12 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
                       className="flex w-1/2"
                       onPress={() => handleDial(selectedItem.farmerMobile)}
                     >
-                      <View className="flex-row items-center justify-center border border-[#F83B4F] rounded-full px-6 h-[50px]">
+                      <View
+                        className="flex-row items-center justify-center border border-[#F83B4F] rounded-full px-6 "
+                        style={{
+                          height: 40,
+                        }}
+                      >
                         <Ionicons name="call" size={20} color="#F83B4F" />
                         <Text className="text-base font-semibold  ml-2">
                           {t("VisitPopup.GetCall")}
@@ -699,10 +774,20 @@ const ViewAllVisits: React.FC<ViewAllVisitsProps> = ({ navigation, route }) => {
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={{
+                    height: 50,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 9999,
+                    marginTop: 16,
                     marginBottom: 30,
+                    paddingHorizontal:
+                      i18n.language === "si"
+                        ? 96
+                        : i18n.language === "ta"
+                          ? 96
+                          : "40%",
                     overflow: "hidden",
                   }}
-                  className={`h-[50px] items-center justify-center rounded-full mt-4 ${i18n.language === "si" ? "px-24" : i18n.language === "ta" ? "px-24" : "px-[40%]"}`}
                 >
                   <Text
                     className={`text-white  font-semibold ${i18n.language === "si" ? "text-base" : i18n.language === "ta" ? "text-base" : "text-lg"}`}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -11,12 +11,12 @@ import {
   Pressable,
 } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { RouteProp, useRoute } from "@react-navigation/native";
+import { RouteProp, useRoute, useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import { useTranslation } from "react-i18next";
 import ContentLoader, { Rect } from "react-content-loader/native";
 import {
@@ -193,9 +193,12 @@ const ViewFarmsCluster: React.FC<ViewFarmsClusterProps> = ({ navigation }) => {
     } finally {
     }
   };
-  useEffect(() => {
-    fetchclusteVisits();
-  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchclusteVisits();
+    }, [feildauditId]),
+  );
 
   const handleDial = (farmerMobile: string) => {
     const phoneUrl = `tel:${farmerMobile}`;
@@ -285,7 +288,11 @@ const ViewFarmsCluster: React.FC<ViewFarmsClusterProps> = ({ navigation }) => {
                         colors={["#FF416C", "#FF4B2B"]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
-                        className="py-1.5"
+                        style={{
+                          height: 30,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
                       >
                         <Text className="text-white text-base font-semibold text-center">
                           {t("Visits.Open")}
@@ -456,10 +463,6 @@ const ViewFarmsCluster: React.FC<ViewFarmsClusterProps> = ({ navigation }) => {
               )}
 
               <TouchableOpacity
-                className="rounded-full overflow-hidden mt-4"
-                style={{
-                  marginBottom: 30,
-                }}
                 onPress={() => {
                   setShowPopup(false);
 
@@ -483,13 +486,21 @@ const ViewFarmsCluster: React.FC<ViewFarmsClusterProps> = ({ navigation }) => {
                   colors={["#F2561D", "#FF1D85"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  className={`items-center justify-center rounded-full h-[50px] ${
-                    i18n.language === "si"
-                      ? "px-24"
-                      : i18n.language === "ta"
-                        ? "px-24"
-                        : "px-[40%]"
-                  }`}
+                  style={{
+                    height: 50,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 9999,
+                    marginTop: 16,
+                    marginBottom: 30,
+                    paddingHorizontal:
+                      i18n.language === "si"
+                        ? 96
+                        : i18n.language === "ta"
+                          ? 96
+                          : "40%",
+                    overflow: "hidden",
+                  }}
                 >
                   <Text
                     className={`text-white  font-semibold ${i18n.language === "si" ? "text-base" : i18n.language === "ta" ? "text-base" : "text-lg"}`}

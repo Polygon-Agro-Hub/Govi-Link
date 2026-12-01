@@ -80,6 +80,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import BannedScreen from "@/component/auth/BannedScreen";
 import { AlertModal, setGlobalAlertListener } from "@/component/commons/AlertModal";
 import { initDatabase } from "@/database/index";
+import { AppUpdateProvider } from "@/app-update";
 
 LogBox.ignoreAllLogs(true);
 
@@ -127,7 +128,6 @@ function MainTabs() {
           <Tab.Screen name="Dashboard" component={Dashboard} />
           <Tab.Screen name="Profile" component={ProfileScreen} />
           <Tab.Screen name="ViewAllVisits" component={ViewAllVisits as any} />
-
           <Tab.Screen name="ManageOfficers" component={ManageOfficers} />
           <Tab.Screen name="AddOfficerStep1" component={AddOfficerStep1} />
           <Tab.Screen name="AddOfficerStep2" component={AddOfficerStep2} />
@@ -341,11 +341,20 @@ function AppContent() {
       >
         <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
         <NavigationContainer ref={navigationRef}>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              gestureEnabled: false,
+            }}
+          >
             <Stack.Screen name="Splash" component={Splash} />
             <Stack.Screen name="Language" component={Lanuage} />
             <Stack.Screen name="Login" component={Login} />
-            <Stack.Screen name="Main" component={MainDrawer} />
+            <Stack.Screen
+              name="Main"
+              component={MainDrawer}
+              options={{ gestureEnabled: false }}
+            />
             <Stack.Screen
               name="CertificateQuesanory"
               component={CertificateQuesanory}
@@ -487,7 +496,9 @@ export default function App() {
     <SafeAreaProvider>
       <Provider store={store}>
         <LanguageProvider>
-          <AppContent />
+          <AppUpdateProvider>
+            <AppContent />
+          </AppUpdateProvider>
         </LanguageProvider>
       </Provider>
     </SafeAreaProvider>

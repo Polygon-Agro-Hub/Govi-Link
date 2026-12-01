@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Image, Text, Animated } from "react-native";
+import { View, Image, Text, Animated, StyleSheet } from "react-native";
 import * as Progress from "react-native-progress";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setUser } from "@/store/authSlice";
@@ -85,16 +85,25 @@ const Splash: React.FC = () => {
 
       if (response.data.status === "success") {
         const user = response.data.data;
+
+        // passwordUpdated = 0 -> force back to Login
+        if (!user.passwordUpdated) {
+          navigation.navigate("Login");
+          return;
+        }
+
         dispatch(
           setUser({ token, role: user.role, empId: user.empId.toString() }),
         );
 
-        if (response.data.data.role === "Chief Field Officer") {
+        if (user.role === "Chief Field Officer") {
           navigation.navigate("Main", { screen: "Dashboard" as any });
-        } else if (response.data.data.role === "Field Officer") {
+        } else if (user.role === "Field Officer") {
           navigation.navigate("Main", {
             screen: "FieldOfficerDashboard" as any,
           });
+        } else {
+          navigation.navigate("Login");
         }
       } else {
         navigation.navigate("Login");
@@ -106,11 +115,10 @@ const Splash: React.FC = () => {
   };
 
   return (
-    <View className="bg-white flex-1 justify-center items-center">
+    <View className="bg-white flex-1 justify-center items-center relative">
       <Image source={logo} className="w-full h-48" resizeMode="contain" />
-      <Text className="mt-4 text-gray-700">POWERED POLYGON</Text>
 
-      <View className=" mt-6">
+      <View className="mt-6">
         <Progress.Bar
           progress={progress}
           animated={false}
@@ -121,8 +129,29 @@ const Splash: React.FC = () => {
           width={200}
         />
       </View>
+
+      <View style={styles.poweredByContainer}>
+        <Text style={styles.poweredByText}>POWERED BY POLYGON</Text>
+      </View>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  poweredByContainer: {
+    position: "absolute",
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+  },
+  poweredByText: {
+    fontSize: 16,
+    color: "#000000",
+    fontWeight: "400",
+    letterSpacing: 0.3,
+    opacity: 0.6,
+  },
+});
 
 export default Splash;

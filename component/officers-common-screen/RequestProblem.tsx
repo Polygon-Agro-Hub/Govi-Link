@@ -20,7 +20,7 @@ import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import { CameraScreen } from "@/Items/CameraScreen";
 import CustomHeader from "../commons/CustomHeader";
 
@@ -140,9 +140,7 @@ const RequestProblem: React.FC<RequestProblemProps> = ({ navigation }) => {
       if (!token) {
         Alert.alert(
           t("Error.Sorry"),
-          t(
-            "Main.YourLoginSessionHasExpiredPleaseLogInAgainToContinue",
-          ),
+          t("Main.YourLoginSessionHasExpiredPleaseLogInAgainToContinue"),
           [{ text: t("Main.OK") }],
         );
         return;
@@ -191,7 +189,7 @@ const RequestProblem: React.FC<RequestProblemProps> = ({ navigation }) => {
 
       if (response.data.success) {
         Alert.alert(
-          t("Success"),
+          t("Main.Success"),
           existingProblemId
             ? t("RequestProblem.ProblemUpdatedSuccessfully")
             : t("RequestProblem.ProblemSavedSuccessfully"),
@@ -217,11 +215,23 @@ const RequestProblem: React.FC<RequestProblemProps> = ({ navigation }) => {
           [{ text: t("Main.OK") }],
         );
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(" Error saving/updating problem:", err);
-      Alert.alert(t("Error.Sorry"), t("Main.SomethingWentWrongPleaseTryAgainLater"), [
-        { text: t("Main.OK") },
-      ]);
+      if (err?.response?.data?.code === "PROFANITY_DETECTED") {
+        Alert.alert(
+          t("Main.Sorry") || t("Error.Sorry"),
+          t("Main.ProhibitedLanguageDetected") ||
+            err?.response?.data?.message ||
+            "Your message contains prohibited or inappropriate language. Please remove it and try again.",
+          [{ text: t("Main.OK") }],
+        );
+        return;
+      }
+      Alert.alert(
+        t("Error.Sorry"),
+        t("Main.SomethingWentWrongPleaseTryAgainLater"),
+        [{ text: t("Main.OK") }],
+      );
     } finally {
       setLoading(false);
     }
@@ -387,8 +397,13 @@ const RequestProblem: React.FC<RequestProblemProps> = ({ navigation }) => {
             colors={["#F35125", "#FF1D85"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
-            className="rounded-full h-[50px] flex-row items-center justify-center w-full"
             style={{
+              borderRadius: 9999,
+              height: 50,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "100%",
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 3 },
               shadowOpacity: 0.25,

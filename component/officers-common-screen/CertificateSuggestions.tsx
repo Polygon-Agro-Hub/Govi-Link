@@ -14,7 +14,7 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import { Entypo, FontAwesome5 } from "@expo/vector-icons";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation } from "react-i18next";
 import ContentLoader, { Rect } from "react-content-loader/native";
@@ -298,12 +298,7 @@ const CertificateSuggestions: React.FC<CertificateSuggestionsProps> = ({
   const handleNext = async () => {
     setOtpSendLoading(true);
     try {
-      const apiUrl = "https://api.getshoutout.com/otpservice/send";
-
-      const headers = {
-        Authorization: `Apikey ${environment.SHOUTOUT_API_KEY}`,
-        "Content-Type": "application/json",
-      };
+      const apiUrl = `${environment.API_BASE_URL}api/otp/send`;
 
       let otpMessage = "";
       if (i18n.language === "en") {
@@ -315,15 +310,11 @@ const CertificateSuggestions: React.FC<CertificateSuggestionsProps> = ({
       }
 
       const body = {
-        source: "PolygonAgro",
-        transport: "sms",
-        content: {
-          sms: otpMessage,
-        },
+        message: otpMessage,
         destination: farmerMobile,
       };
 
-      const otpResponse = await axios.post(apiUrl, body, { headers });
+      const otpResponse = await axios.post(apiUrl, body);
 
       await AsyncStorage.setItem("referenceId", otpResponse.data.referenceId);
 

@@ -14,7 +14,7 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { RootStackParamList } from "../types/types";
 import { AntDesign, Entypo, FontAwesome5 } from "@expo/vector-icons";
 import axios from "axios";
-import { environment } from "@/environment/environment";
+import environment from "@/environment/environment";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
@@ -293,12 +293,7 @@ const RequestSuggestions: React.FC<RequestSuggestionsProps> = ({
   const handleNext = async () => {
     setOtpSendLoading(true);
     try {
-      const apiUrl = "https://api.getshoutout.com/otpservice/send";
-
-      const headers = {
-        Authorization: `Apikey ${environment.SHOUTOUT_API_KEY}`,
-        "Content-Type": "application/json",
-      };
+      const apiUrl = `${environment.API_BASE_URL}api/otp/send`;
 
       let otpMessage = "";
       if (i18n.language === "en") {
@@ -310,15 +305,11 @@ const RequestSuggestions: React.FC<RequestSuggestionsProps> = ({
       }
 
       const body = {
-        source: "PolygonAgro",
-        transport: "sms",
-        content: {
-          sms: otpMessage,
-        },
+        message: otpMessage,
         destination: farmerMobile,
       };
 
-      const otpResponse = await axios.post(apiUrl, body, { headers });
+      const otpResponse = await axios.post(apiUrl, body);
 
       await AsyncStorage.setItem("referenceId", otpResponse.data.referenceId);
 
@@ -429,7 +420,7 @@ const RequestSuggestions: React.FC<RequestSuggestionsProps> = ({
                     <TextInput
                       className="border border-[#9DB2CE] rounded-lg p-2 mb-4"
                       multiline
-                      placeholder={t("CertificateSuggestions.TypeHere....")}
+                      placeholder={t("CertificateSuggestions.TypeHere...")}
                       textAlignVertical="top"
                       value={item.problem}
                       onChangeText={(text) =>
